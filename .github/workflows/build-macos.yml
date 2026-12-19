@@ -1,0 +1,73 @@
+name: Build macOS Universal App
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'macos/**'
+      - '.github/workflows/build-macos.yml'
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Universal Binary (Apple Silicon arm64 + Intel x86_64)
+        working-directory: macos
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+
+      - name: Package NetTrafficMonitor.app
+        working-directory: macos
+        run: |
+          BIN_PATH=".build/apple/Products/Release/NetTrafficMonitor"
+          APP_DIR="dist/NetTrafficMonitor.app"
+          mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+          cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/NetTrafficMonitor"
+          chmod +x "$APP_DIR/Contents/MacOS/NetTrafficMonitor"
+
+          cat > "$APP_DIR/Contents/Info.plist" << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>NetTrafficMonitor</string>
+            <key>CFBundleDisplayName</key><string>NetTrafficMonitor</string>
+            <key>CFBundleIdentifier</key><string>com.nettrafficmonitor.app</string>
+            <key>CFBundleVersion</key><string>2.0.0</string>
+            <key>CFBundleShortVersionString</key><string>2.0.0</string>
+            <key>CFBundleExecutable</key><string>NetTrafficMonitor</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>LSMinimumSystemVersion</key><string>13.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+          codesign --force --deep --sign - "$APP_DIR"
+          cd dist
+          zip -r -y NetTrafficMonitor-macOS-Universal.zip NetTrafficMonitor.app
+
+      - name: Upload macOS Universal Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetTrafficMonitor-macOS-Universal
+          path: macos/dist/NetTrafficMonitor-macOS-Universal.zip
+
+      - name: Attach to Latest Release (if tag v2.0.0 exists)
+        if: github.event_name == 'push' || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LATEST_TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName' || true)
+          if [ -n "$LATEST_TAG" ]; then
+            gh release upload "$LATEST_TAG" macos/dist/NetTrafficMonitor-macOS-Universal.zip --clobber
+          fi

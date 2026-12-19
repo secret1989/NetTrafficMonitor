@@ -1,14 +1,15 @@
 # NetTrafficMonitor
 
 [![Latest Release](https://img.shields.io/github/v/release/secret1989/NetTrafficMonitor?style=for-the-badge&color=0EA5E9)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0284C7?style=for-the-badge)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20(Universal)-0284C7?style=for-the-badge)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
 A modern, lightweight Windows per-application network traffic & system monitor built with **WPF (.NET 8)** and **ETW (Event Tracing for Windows)**.
 
 ## Download
 
-Download the ready-to-run single-file executable from the **[Releases page](https://github.com/secret1989/NetTrafficMonitor/releases/latest)** (`NetTrafficMonitor.exe`).
+- **Windows 10/11 (x64):** Download `NetTrafficMonitor.exe` from the **[Releases page](https://github.com/secret1989/NetTrafficMonitor/releases/latest)**.
+- **macOS 13+ (Universal — Apple Silicon M1–M4 & Intel):** Download `NetTrafficMonitor-macOS-Universal.zip` from the **[Releases page](https://github.com/secret1989/NetTrafficMonitor/releases/latest)**, unzip, move `NetTrafficMonitor.app` to Applications, and on first launch right-click → **Open** (or run `xattr -cr /Applications/NetTrafficMonitor.app`).
 
 ## Features
 
