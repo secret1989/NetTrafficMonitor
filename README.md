@@ -1,6 +1,7 @@
 # NetTrafficMonitor
 
 [![Latest Release](https://img.shields.io/github/v/release/secret1989/NetTrafficMonitor?style=for-the-badge&color=0EA5E9)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/secret1989/NetTrafficMonitor/total?style=for-the-badge&color=10B981)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20(Universal)-0284C7?style=for-the-badge)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
