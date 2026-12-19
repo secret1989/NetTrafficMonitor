@@ -1,12 +1,20 @@
 # NetTrafficMonitor
 
+[![Latest Release](https://img.shields.io/github/v/release/secret1989/NetTrafficMonitor?style=for-the-badge&color=0EA5E9)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0284C7?style=for-the-badge)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
+
 A modern, lightweight Windows per-application network traffic & system monitor built with **WPF (.NET 8)** and **ETW (Event Tracing for Windows)**.
+
+## Download
+
+Download the ready-to-run single-file executable from the **[Releases page](https://github.com/secret1989/NetTrafficMonitor/releases/latest)** (`NetTrafficMonitor.exe`).
 
 ## Features
 
-- **Real-Time Per-Process Traffic (ETW):** Live download/upload speeds and session totals per process with app icons, search, pause/reset, and CSV export.
+- **Real-Time Per-Process Traffic (ETW):** Live download/upload speeds and session totals per process with app icons, expandable search, pause/reset, and CSV export.
 - **Taskbar Floating Widget:** Compact 2×2, horizontal, or vertical floating overlay showing Upload/Download speeds, CPU %, RAM %, and Today's total traffic — with transparent, auto-taskbar, glass, cyber, or custom-color skins, position lock, and click-through mode.
-- **Live Speed Graph:** 60-second dual-area sparkline for download and upload speeds.
+- **Live Speed Graph:** 60-second dual-area gradient sparkline for download and upload speeds with peak indicator.
 - **System Metrics & Ping:** Real-time CPU %, RAM usage, and asynchronous internet latency (Ping).
 - **Daily, Monthly & SRUM History:** Tracks daily/monthly usage (with Wi-Fi vs LAN breakdown), last 30 days table, and Windows SRUM per-app history (`powercfg /srumutil`) with CSV export.
 - **Active Connections Viewer:** Double-click any running process to inspect its active TCP/UDP IP addresses and ports.
