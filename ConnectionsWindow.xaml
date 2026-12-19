@@ -1,0 +1,66 @@
+<Window x:Class="NetTrafficMonitor.ConnectionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Active Connections"
+        Height="440" Width="680"
+        MinHeight="320" MinWidth="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource BgPrimary}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="Segoe UI">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock x:Name="TxtConnHeader" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+            <Button x:Name="BtnRefreshConn" Content="Refresh" DockPanel.Dock="Right" HorizontalAlignment="Right" Click="BtnRefreshConn_Click"/>
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                BorderThickness="1" CornerRadius="10" Padding="4">
+            <DataGrid x:Name="GridConnections"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      CanUserAddRows="False"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource BorderBrushDark}"
+                      Background="Transparent"
+                      Foreground="{DynamicResource TextPrimary}"
+                      BorderThickness="0"
+                      RowBackground="{DynamicResource BgCard}"
+                      AlternatingRowBackground="{DynamicResource GridAltRowBg}"
+                      HeadersVisibility="Column"
+                      RowHeight="28">
+                <DataGrid.Resources>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource GridHeaderFg}"/>
+                        <Setter Property="Padding" Value="8,6"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDark}"/>
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                    </Style>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Padding" Value="6,2"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                    </Style>
+                </DataGrid.Resources>
+                <DataGrid.Columns>
+                    <DataGridTextColumn x:Name="ColProto" Header="Protocol" Binding="{Binding Protocol}" Width="75"/>
+                    <DataGridTextColumn x:Name="ColLocal" Header="Local Address" Binding="{Binding LocalAddress}" Width="*"/>
+                    <DataGridTextColumn x:Name="ColRemote" Header="Remote Address" Binding="{Binding RemoteAddress}" Width="*"/>
+                    <DataGridTextColumn x:Name="ColState" Header="State" Binding="{Binding State}" Width="115"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,10,0,0">
+            <TextBlock x:Name="TxtConnCount" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+            <Button x:Name="BtnCloseConn" Content="Close" DockPanel.Dock="Right" HorizontalAlignment="Right" Click="BtnCloseConn_Click"/>
+        </DockPanel>
+    </Grid>
+</Window>

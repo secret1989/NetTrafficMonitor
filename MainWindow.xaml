@@ -1,0 +1,828 @@
+<Window x:Class="NetTrafficMonitor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="NetTrafficMonitor — مانیتور مصرف اینترنت برنامه‌ها"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Height="700" Width="1120"
+        MinHeight="460" MinWidth="680"
+        ResizeMode="CanResize"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        WindowStartupLocation="CenterScreen"
+        Background="Transparent"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="Segoe UI">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="40"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="12"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Border x:Name="WindowOuterBorder"
+            CornerRadius="12"
+            BorderBrush="{DynamicResource BorderBrushDark}"
+            BorderThickness="1"
+            Background="{DynamicResource BgPrimary}">
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="40"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Custom Modern Title Bar -->
+            <Border Grid.Row="0" Background="{DynamicResource TitleBarBg}" CornerRadius="12,12,0,0" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="14,0,8,0">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="pack://application:,,,/Assets/app.ico" Width="18" Height="18" Margin="0,0,10,0"/>
+                        <TextBlock Text="NetTrafficMonitor" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
+                        <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="PRO" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button x:Name="BtnWinMin" Content="—" Style="{StaticResource TitleBarButtonStyle}" Click="BtnWinMin_Click" ToolTip="Minimize"/>
+                        <Button x:Name="BtnWinMax" Content="□" Style="{StaticResource TitleBarButtonStyle}" Click="BtnWinMax_Click" ToolTip="Maximize / Restore"/>
+                        <Button x:Name="BtnWinClose" Content="✕" Style="{StaticResource TitleBarCloseButtonStyle}" Click="BtnWinClose_Click" ToolTip="Minimize to Tray"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Row="1" x:Name="RootGrid" Margin="16,12,16,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Center">
+                <TextBlock Text="NetTrafficMonitor" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                <TextBlock x:Name="TxtSubtitle" Text="نمایش لحظه‌ای و تاریخی مصرف اینترنت به تفکیک هر برنامه" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+            </StackPanel>
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                <CheckBox x:Name="ChkFloatingWidget"
+                          Content="ویجت شناور تسک‌بار"
+                          Foreground="{DynamicResource TextSecondary}"
+                          VerticalAlignment="Center"
+                          Margin="0,4,14,4"
+                          IsChecked="True"
+                          Checked="ChkFloatingWidget_Changed"
+                          Unchecked="ChkFloatingWidget_Changed"/>
+                <CheckBox x:Name="ChkAutoStart"
+                          Content="اجرا با روشن شدن ویندوز"
+                          Foreground="{DynamicResource TextSecondary}"
+                          VerticalAlignment="Center"
+                          Margin="0,4,14,4"
+                          Checked="ChkAutoStart_Changed"
+                          Unchecked="ChkAutoStart_Changed"/>
+                <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}"
+                        BorderThickness="1" CornerRadius="8" Padding="12,6" Margin="0,2">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{DynamicResource AccentGreen}" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="StatusBadgeText" Text="در حال پایش لحظه‌ای (ETW)" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </Grid>
+
+        <!-- Summary Cards -->
+        <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,6">
+            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource CardBorderAccent}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,5,0">
+                <StackPanel>
+                    <Border Height="2" Width="24" Background="{DynamicResource AccentGreen}" CornerRadius="1" HorizontalAlignment="Left" Margin="0,0,0,3"/>
+                    <TextBlock x:Name="LblCardLiveDl" Text="سرعت دانلود لحظه‌ای" FontSize="10.5" Foreground="{DynamicResource TextSecondary}"/>
+                    <TextBlock x:Name="TxtLiveDownload" Text="0 B/s" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}" Margin="0,1,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource CardBorderAccent}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="3,0">
+                <StackPanel>
+                    <Border Height="2" Width="24" Background="{DynamicResource AccentBlue}" CornerRadius="1" HorizontalAlignment="Left" Margin="0,0,0,3"/>
+                    <TextBlock x:Name="LblCardLiveUl" Text="سرعت آپلود لحظه‌ای" FontSize="10.5" Foreground="{DynamicResource TextSecondary}"/>
+                    <TextBlock x:Name="TxtLiveUpload" Text="0 B/s" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}" Margin="0,1,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource CardBorderAccent}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="3,0">
+                <StackPanel>
+                    <Border Height="2" Width="24" Background="{DynamicResource AccentAmber}" CornerRadius="1" HorizontalAlignment="Left" Margin="0,0,0,3"/>
+                    <TextBlock x:Name="LblCardSessionTotal" Text="کل مصرف این نشست" FontSize="10.5" Foreground="{DynamicResource TextSecondary}"/>
+                    <TextBlock x:Name="TxtSessionTotal" Text="0 B" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource AccentAmber}" Margin="0,1,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource CardBorderAccent}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="5,0,0,0">
+                <StackPanel>
+                    <Border Height="2" Width="24" Background="#A78BFA" CornerRadius="1" HorizontalAlignment="Left" Margin="0,0,0,3"/>
+                    <TextBlock x:Name="LblCardSystemBoot" Text="کل ترافیک سیستم (از روشن شدن)" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="TxtSystemBootTotal" Text="0 B" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- System Health, Ping & Daily/Monthly Stats Bar -->
+        <UniformGrid Grid.Row="2" Columns="5" Margin="0,0,0,6">
+            <Border Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,4,0">
+                <DockPanel>
+                    <TextBlock x:Name="LblCardCpu" Text="پردازنده (CPU)" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtCpuUsage" Text="0%" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentAmber}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Border Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="3,0">
+                <DockPanel>
+                    <TextBlock x:Name="LblCardRam" Text="حافظه (RAM)" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtRamUsage" Text="0%" FontSize="12" FontWeight="Bold" Foreground="#A78BFA" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Border x:Name="PingCardBorder" Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="3,0">
+                <DockPanel>
+                    <TextBlock x:Name="LblCardPing" Text="پینگ (Ping)" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtLivePing" Text="-- ms" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Border Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="3,0">
+                <DockPanel>
+                    <TextBlock x:Name="LblCardToday" Text="مصرف امروز" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtTodayTraffic" Text="0 B" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <Border Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="4,0,0,0">
+                <DockPanel>
+                    <TextBlock x:Name="LblCardMonth" Text="مصرف این ماه" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TxtMonthTraffic" Text="0 B" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- Live Speed Sparkline Graph -->
+        <Border x:Name="GraphBorder" Grid.Row="3" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource CardBorderAccent}"
+                BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,8" SizeChanged="GraphBorder_SizeChanged">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="54"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock x:Name="LblGraphTitle" Text="نمودار زنده سرعت (۶۰ ثانیه اخیر)" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Border Background="#1A22C55E" BorderBrush="#4422C55E" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,6,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6" Height="6" Fill="#22C55E" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtGraphDlBadge" Text="↓ DL" FontSize="10.5" FontWeight="SemiBold" Foreground="#22C55E"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#1AFB923C" BorderBrush="#44FB923C" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6" Height="6" Fill="#FB923C" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtGraphUlBadge" Text="↑ UL" FontSize="10.5" FontWeight="SemiBold" Foreground="#FB923C"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" CornerRadius="5" Padding="7,2">
+                            <TextBlock x:Name="TxtGraphPeak" Text="Peak: 0 B/s" FontSize="10.5" Foreground="{DynamicResource TextSecondary}"/>
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+                <Border Grid.Row="1" Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}"
+                        BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.35"/>
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.35"/>
+                        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.35"/>
+
+                        <Polygon x:Name="GraphDlFill" Grid.RowSpan="4" StrokeThickness="0">
+                            <Polygon.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#4822C55E" Offset="0"/>
+                                    <GradientStop Color="#0522C55E" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Polygon.Fill>
+                        </Polygon>
+                        <Polygon x:Name="GraphUlFill" Grid.RowSpan="4" StrokeThickness="0">
+                            <Polygon.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#40FB923C" Offset="0"/>
+                                    <GradientStop Color="#05FB923C" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Polygon.Fill>
+                        </Polygon>
+                        <Polyline x:Name="GraphDlLine" Grid.RowSpan="4" Stroke="#22C55E" StrokeThickness="2" StrokeLineJoin="Round"/>
+                        <Polyline x:Name="GraphUlLine" Grid.RowSpan="4" Stroke="#FB923C" StrokeThickness="1.8" StrokeLineJoin="Round"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Main Tabs -->
+        <TabControl x:Name="MainTabs" Grid.Row="4" Background="Transparent" BorderThickness="0" SelectionChanged="MainTabs_SelectionChanged">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0"
+                                Background="{DynamicResource BgCard}"
+                                BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="4"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,10">
+                            <UniformGrid Rows="1" IsItemsHost="True"/>
+                        </Border>
+                        <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"/>
+                    </Grid>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabControl.Resources>
+                <Style TargetType="TabItem">
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Padding" Value="11,6"/>
+                    <Setter Property="Margin" Value="2"/>
+                    <Setter Property="FontSize" Value="12"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Border x:Name="Bd"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="7"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgSecondary}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#0EA5E9"/>
+                                        <Setter Property="Foreground" Value="#FFFFFF"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </TabControl.Resources>
+
+            <!-- Live Monitor Tab -->
+            <TabItem x:Name="TabLive" Header="مانیتور لحظه‌ای (Live)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Toolbar -->
+                    <WrapPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                        <Border x:Name="SearchLiveWrap" Height="32" Margin="0,2,12,2" CornerRadius="8"
+                                Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1"
+                                Cursor="Hand" MouseLeftButtonDown="SearchLiveWrap_MouseLeftButtonDown"
+                                ToolTip="جستجو بر اساس نام برنامه یا PID">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="{DynamicResource TextSecondary}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1 M 10.5,10.5 L 14.5,14.5"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Grid Grid.Column="1" ClipToBounds="True">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Width" Value="195"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding IsMouseOver, ElementName=SearchLiveWrap}" Value="False"/>
+                                                        <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=SearchLiveWrap}" Value="False"/>
+                                                        <Condition Binding="{Binding Text.IsEmpty, ElementName=TxtSearchLive}" Value="True"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <MultiDataTrigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="0" Duration="0:0:0.16"/>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </MultiDataTrigger.EnterActions>
+                                                    <MultiDataTrigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="Width" To="195" Duration="0:0:0.18"/>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </MultiDataTrigger.ExitActions>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <TextBox x:Name="TxtSearchLive" Height="30" VerticalContentAlignment="Center"
+                                             Background="Transparent" Foreground="{DynamicResource TextPrimary}"
+                                             BorderThickness="0" Padding="2,4,10,4"
+                                             TextChanged="TxtSearchLive_TextChanged"/>
+                                    <TextBlock x:Name="TxtSearchHint" Text="جستجو..." Foreground="{DynamicResource TextSecondary}" IsHitTestVisible="False"
+                                               VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Visibility="{Binding Text.IsEmpty, ElementName=TxtSearchLive, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <CheckBox x:Name="ChkLoopback" Content="نمایش ترافیک داخلی (Loopback)" Foreground="{DynamicResource TextSecondary}"
+                                  VerticalAlignment="Center" Margin="0,4,12,4" Checked="ChkLoopback_Changed" Unchecked="ChkLoopback_Changed"/>
+                    </WrapPanel>
+
+                    <!-- Live DataGrid -->
+                    <Border Grid.Row="1" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                            BorderThickness="1" CornerRadius="10" Padding="4">
+                        <DataGrid x:Name="GridLive"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserAddRows="False"
+                                  SelectionMode="Single"
+                                  PreviewMouseRightButtonDown="GridLive_PreviewMouseRightButtonDown"
+                                  MouseDoubleClick="GridLive_MouseDoubleClick"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{DynamicResource BorderBrushDark}"
+                                  Background="Transparent"
+                                  Foreground="{DynamicResource TextPrimary}"
+                                  BorderThickness="0"
+                                  RowBackground="{DynamicResource BgCard}"
+                                  AlternatingRowBackground="{DynamicResource GridAltRowBg}"
+                                  HeadersVisibility="Column"
+                                  RowHeight="30">
+                        <DataGrid.Resources>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource GridHeaderFg}"/>
+                                <Setter Property="Padding" Value="7,6"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDark}"/>
+                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                            </Style>
+                            <Style TargetType="DataGridCell">
+                                <Setter Property="Padding" Value="5,2"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="#0284C7"/>
+                                        <Setter Property="Foreground" Value="#FFFFFF"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.Resources>
+
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem x:Name="MenuViewConnections" Header="مشاهده اتصالات فعال (IP / Port)" Click="MenuViewConnections_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="MenuKillProcess" Header="بستن برنامه (Kill Process)" Click="MenuKillProcess_Click"/>
+                                <MenuItem x:Name="MenuOpenLocation" Header="باز کردن محل فایل (Open Location)" Click="MenuOpenLocation_Click"/>
+                                <MenuItem x:Name="MenuCopyPath" Header="کپی مسیر فایل" Click="MenuCopyPath_Click"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn x:Name="ColLiveApp" Header="برنامه" Width="165" SortMemberPath="ProcessName">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding ProcessName}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="58"/>
+                            <DataGridTextColumn x:Name="ColLiveDlSpeed" Header="سرعت دانلود" Binding="{Binding DownloadSpeedText}" SortMemberPath="DownloadBytesPerSec" Width="95">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentGreen}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn x:Name="ColLiveUlSpeed" Header="سرعت آپلود" Binding="{Binding UploadSpeedText}" SortMemberPath="UploadBytesPerSec" Width="95">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBlue}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn x:Name="ColLiveTotalDl" Header="مجموع دانلود" Binding="{Binding TotalDownloadText}" SortMemberPath="TotalDownloadBytes" Width="95"/>
+                            <DataGridTextColumn x:Name="ColLiveTotalUl" Header="مجموع آپلود" Binding="{Binding TotalUploadText}" SortMemberPath="TotalUploadBytes" Width="95"/>
+                            <DataGridTextColumn x:Name="ColLiveTotalAll" Header="کل مصرف" Binding="{Binding TotalCombinedText}" SortMemberPath="TotalCombinedBytes" Width="92"/>
+                            <DataGridTextColumn x:Name="ColLivePath" Header="مسیر فایل" Binding="{Binding ExecutablePath}" Width="Auto" MinWidth="220"/>
+                        </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- SRUM History Tab -->
+            <TabItem x:Name="TabHistory" Header="تاریخچه ویندوز (SRUM)">
+                <Grid Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="SearchHistoryWrap" Height="32" Margin="0,2,12,2" CornerRadius="8"
+                                    Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1"
+                                    Cursor="Hand" MouseLeftButtonDown="SearchHistoryWrap_MouseLeftButtonDown"
+                                    ToolTip="جستجو...">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform"
+                                          Stroke="{DynamicResource TextSecondary}" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 6.5,1 A 5.5,5.5 0 1 0 6.5,12 A 5.5,5.5 0 1 0 6.5,1 M 10.5,10.5 L 14.5,14.5"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Grid Grid.Column="1" ClipToBounds="True">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="Width" Value="195"/>
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsMouseOver, ElementName=SearchHistoryWrap}" Value="False"/>
+                                                            <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=SearchHistoryWrap}" Value="False"/>
+                                                            <Condition Binding="{Binding Text.IsEmpty, ElementName=TxtSearchHistory}" Value="True"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <MultiDataTrigger.EnterActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Width" To="0" Duration="0:0:0.16"/>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </MultiDataTrigger.EnterActions>
+                                                        <MultiDataTrigger.ExitActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Width" To="195" Duration="0:0:0.18"/>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </MultiDataTrigger.ExitActions>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <TextBox x:Name="TxtSearchHistory" Height="30" VerticalContentAlignment="Center"
+                                                 Background="Transparent" Foreground="{DynamicResource TextPrimary}"
+                                                 BorderThickness="0" Padding="2,4,10,4"
+                                                 TextChanged="TxtSearchHistory_TextChanged"/>
+                                        <TextBlock x:Name="TxtHistorySearchHint" Text="جستجو..." Foreground="{DynamicResource TextSecondary}" IsHitTestVisible="False"
+                                                   VerticalAlignment="Center" Margin="4,0,0,0"
+                                                   Visibility="{Binding Text.IsEmpty, ElementName=TxtSearchHistory, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                            <TextBlock x:Name="TxtHistoryStatus" Text="برای مشاهده تاریخچه ثبت‌شده توسط ویندوز، دکمه بروزرسانی را بزنید."
+                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,4,12,4" TextWrapping="Wrap"/>
+                        </WrapPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="BtnExportHistoryCsv" Content="خروجی CSV تاریخچه" Margin="0,0,8,0" Click="BtnExportHistoryCsv_Click"/>
+                            <Button x:Name="BtnLoadHistory" Content="بارگذاری / بروزرسانی تاریخچه" Click="BtnLoadHistory_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="240"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="10" Padding="4">
+                            <DataGrid x:Name="GridHistory"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                      GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="{DynamicResource BorderBrushDark}"
+                                      Background="Transparent"
+                                      Foreground="{DynamicResource TextPrimary}"
+                                      BorderThickness="0"
+                                      RowBackground="{DynamicResource BgCard}"
+                                      AlternatingRowBackground="{DynamicResource GridAltRowBg}"
+                                      HeadersVisibility="Column"
+                                      RowHeight="30">
+                                <DataGrid.Resources>
+                                    <Style TargetType="DataGridColumnHeader">
+                                        <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource GridHeaderFg}"/>
+                                        <Setter Property="Padding" Value="8,6"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDark}"/>
+                                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                    </Style>
+                                    <Style TargetType="DataGridCell">
+                                        <Setter Property="Padding" Value="6,3"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGrid.Resources>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn x:Name="ColHistApp" Header="برنامه" Binding="{Binding AppName}" Width="185"/>
+                                    <DataGridTextColumn x:Name="ColHistRx" Header="دریافت (دانلود)" Binding="{Binding ReceivedText}" SortMemberPath="BytesReceived" Width="115"/>
+                                    <DataGridTextColumn x:Name="ColHistTx" Header="ارسال (آپلود)" Binding="{Binding SentText}" SortMemberPath="BytesSent" Width="115"/>
+                                    <DataGridTextColumn x:Name="ColHistTotal" Header="کل مصرف" Binding="{Binding TotalText}" SortMemberPath="TotalBytes" Width="115"/>
+                                    <DataGridTextColumn x:Name="ColHistAppId" Header="شناسه ویندوز (AppId)" Binding="{Binding RawAppId}" Width="Auto" MinWidth="220"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <!-- Daily 30-Day Breakdown -->
+                        <Border Grid.Column="2" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="10" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="LblDailyHistoryTitle" Text="مصرف ۳۰ روز اخیر" FontSize="12.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextPrimary}" Margin="4,2,4,8"/>
+                                <DataGrid x:Name="GridDailyHistory" Grid.Row="1"
+                                          AutoGenerateColumns="False"
+                                          IsReadOnly="True"
+                                          CanUserAddRows="False"
+                                          GridLinesVisibility="Horizontal"
+                                          HorizontalGridLinesBrush="{DynamicResource BorderBrushDark}"
+                                          Background="Transparent"
+                                          Foreground="{DynamicResource TextPrimary}"
+                                          BorderThickness="0"
+                                          RowBackground="{DynamicResource BgCard}"
+                                          AlternatingRowBackground="{DynamicResource GridAltRowBg}"
+                                          HeadersVisibility="Column"
+                                          RowHeight="28">
+                                    <DataGrid.Resources>
+                                        <Style TargetType="DataGridColumnHeader">
+                                            <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource GridHeaderFg}"/>
+                                            <Setter Property="Padding" Value="6,5"/>
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDark}"/>
+                                            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                                        </Style>
+                                        <Style TargetType="DataGridCell">
+                                            <Setter Property="Padding" Value="6,2"/>
+                                            <Setter Property="BorderThickness" Value="0"/>
+                                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGrid.Resources>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn x:Name="ColDailyDate" Header="تاریخ" Binding="{Binding Date}" Width="*"/>
+                                        <DataGridTextColumn x:Name="ColDailyUsage" Header="حجم مصرفی" Binding="{Binding BytesText}" Width="95"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- Customization Settings Tab -->
+            <TabItem x:Name="TabSettings" Header="تنظیمات شخصی‌سازی">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Floating Widget Settings -->
+                        <Border Grid.Column="0" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="10" Padding="18">
+                            <StackPanel>
+                                <TextBlock x:Name="LblSettingsWidgetTitle" Text="تنظیمات ویجت شناور تسک‌بار" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14"/>
+
+                                <CheckBox x:Name="ChkSettingsShowWidget" Content="نمایش ویجت شناور روی تسک‌بار"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkShowCpuInWidget" Content="نمایش درصد CPU در ویجت"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkShowRamInWidget" Content="نمایش درصد RAM در ویجت"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkShowTotalInWidget" Content="نمایش کل ترافیک مصرفی (امروز) در ویجت"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkLockWidgetPos" Content="قفل کردن موقعیت ویجت (جلوگیری از جابجایی تصادفی)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkClickThroughWidget" Content="عبور کلیک موس از روی ویجت (Click-Through)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <TextBlock x:Name="LblSettingsLayout" Text="چیدمان نمایش" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbWidgetLayout" Height="32" Margin="0,0,0,12"
+                                          SelectionChanged="SettingsControl_Changed">
+                                    <ComboBoxItem x:Name="CmbLayoutTwoByTwo" Content="دو ردیفه فشرده (دوتا دوتا روی هم)"/>
+                                    <ComboBoxItem x:Name="CmbLayoutHorizontal" Content="افقی (همه کنار هم)"/>
+                                    <ComboBoxItem x:Name="CmbLayoutVertical" Content="عمودی (همه زیر هم)"/>
+                                </ComboBox>
+
+                                <TextBlock x:Name="LblSettingsBg" Text="حالت پس‌زمینه و پوسته ویجت" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbWidgetBgMode" Height="32" Margin="0,0,0,12"
+                                          SelectionChanged="SettingsControl_Changed">
+                                    <ComboBoxItem x:Name="CmbBgTransparent" Content="بدون پس‌زمینه (کاملاً شفاف)"/>
+                                    <ComboBoxItem x:Name="CmbBgAuto" Content="هماهنگ خودکار با رنگ تسک‌بار"/>
+                                    <ComboBoxItem x:Name="CmbBgCustom" Content="رنگ دلخواه"/>
+                                    <ComboBoxItem x:Name="CmbBgGlass" Content="شیشه‌ای مدرن (Modern Glass)"/>
+                                    <ComboBoxItem x:Name="CmbBgCyber" Content="سایبری تیره (Cyber Dark)"/>
+                                </ComboBox>
+
+                                <StackPanel x:Name="PanelCustomBg" Visibility="Collapsed" Margin="0,0,0,12">
+                                    <TextBlock x:Name="LblCustomHex" Text="کد رنگ پس‌زمینه (Hex)" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox x:Name="TxtCustomBgHex" Width="120" Height="30" VerticalContentAlignment="Center"
+                                                 Background="{DynamicResource BgSecondary}" Foreground="{DynamicResource TextPrimary}"
+                                                 BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="1" Padding="8,2"
+                                                 TextChanged="SettingsControl_Changed"/>
+                                        <Button x:Name="BtnColorDark" Content="تیره" Padding="10,4" Margin="8,0,0,0" Click="BtnPresetColor_Click" Tag="#202020"/>
+                                        <Button x:Name="BtnColorNavy" Content="سرمه‌ای" Padding="10,4" Margin="6,0,0,0" Click="BtnPresetColor_Click" Tag="#0F172A"/>
+                                        <Button x:Name="BtnColorBlue" Content="آبی" Padding="10,4" Margin="6,0,0,0" Click="BtnPresetColor_Click" Tag="#0369A1"/>
+                                        <Button x:Name="BtnColorLight" Content="روشن" Padding="10,4" Margin="6,0,0,0" Click="BtnPresetColor_Click" Tag="#F3F4F6"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <TextBlock x:Name="LblSettingsTextColor" Text="رنگ متن و اعداد ویجت" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbWidgetTextColor" Height="32" Margin="0,0,0,12"
+                                          SelectionChanged="SettingsControl_Changed">
+                                    <ComboBoxItem x:Name="CmbTextAuto" Content="خودکار (هماهنگ با تم تسک‌بار)"/>
+                                    <ComboBoxItem x:Name="CmbTextLight" Content="روشن (سفید)"/>
+                                    <ComboBoxItem x:Name="CmbTextDark" Content="تیره (مشکی)"/>
+                                </ComboBox>
+
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock x:Name="LblSettingsFontSize" Text="اندازه فونت ویجت" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                    <TextBlock x:Name="TxtFontSizeVal" Text="12" FontSize="12" Foreground="{DynamicResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                                <Slider x:Name="SldFontSize" Minimum="9" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Margin="0,0,0,12" ValueChanged="SettingsControl_Changed"/>
+
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock x:Name="LblSettingsSpacing" Text="فاصله بین بخش‌ها" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                    <TextBlock x:Name="TxtSpacingVal" Text="5" FontSize="12" Foreground="{DynamicResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                                <Slider x:Name="SldSpacing" Minimum="1" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Margin="0,0,0,12" ValueChanged="SettingsControl_Changed"/>
+
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock x:Name="LblSettingsOpacity" Text="شفافیت پس‌زمینه (در حالت رنگی/خودکار)" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                    <TextBlock x:Name="TxtOpacityVal" Text="88%" FontSize="12" Foreground="{DynamicResource AccentBlue}" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                                <Slider x:Name="SldOpacity" Minimum="20" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                        Margin="0,0,0,14" ValueChanged="SettingsControl_Changed"/>
+
+                                <Button x:Name="BtnResetWidgetPos" Content="بازگردانی موقعیت ویجت به گوشه تسک‌بار" HorizontalAlignment="Left" Click="BtnResetWidgetPos_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- General & Startup Settings -->
+                        <Border Grid.Column="2" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                BorderThickness="1" CornerRadius="10" Padding="18" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock x:Name="LblSettingsGeneralTitle" Text="تنظیمات عمومی و اجرا" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14"/>
+
+                                <TextBlock x:Name="LblSettingsLanguage" Text="زبان برنامه / Language" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbLanguage" Height="32" Margin="0,0,0,12" SelectionChanged="CmbLanguage_SelectionChanged">
+                                    <ComboBoxItem Content="فارسی (Persian)" Tag="fa"/>
+                                    <ComboBoxItem Content="English" Tag="en"/>
+                                    <ComboBoxItem Content="کوردی سۆرانی (Kurdish Sorani)" Tag="ckb"/>
+                                </ComboBox>
+
+                                <TextBlock x:Name="LblSettingsTheme" Text="تم برنامه" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbAppTheme" Height="32" Margin="0,0,0,12" SelectionChanged="CmbAppTheme_SelectionChanged">
+                                    <ComboBoxItem x:Name="CmbThemeAuto" Content="خودکار (هماهنگ با تم ویندوز)"/>
+                                    <ComboBoxItem x:Name="CmbThemeDark" Content="سرمه‌ای مدرن (Midnight Slate)"/>
+                                    <ComboBoxItem x:Name="CmbThemeLight" Content="روشن مینیمال (Clean Light)"/>
+                                    <ComboBoxItem x:Name="CmbThemeOcean" Content="اقیانوسی (Ocean Blue)"/>
+                                    <ComboBoxItem x:Name="CmbThemeEmerald" Content="زمردی تیره (Emerald Night)"/>
+                                    <ComboBoxItem x:Name="CmbThemePurple" Content="بنفش کهکشانی (Cosmic Purple)"/>
+                                    <ComboBoxItem x:Name="CmbThemeAmoled" Content="مشکی خالص (AMOLED Black)"/>
+                                    <ComboBoxItem x:Name="CmbThemeNordic" Content="نوردیک (Nordic Frost)"/>
+                                </ComboBox>
+
+                                <TextBlock x:Name="LblSettingsAdapter" Text="کارت شبکه برای آمار سیستم" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbAdapter" Height="32" Margin="0,0,0,14"
+                                          DropDownOpened="CmbAdapter_DropDownOpened"
+                                          SelectionChanged="CmbAdapter_SelectionChanged"/>
+
+                                <CheckBox x:Name="ChkSettingsAutoStart" Content="اجرا هنگام روشن شدن ویندوز (در پس‌زمینه و تسک‌بار)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,12"
+                                          Checked="ChkSettingsAutoStart_Changed" Unchecked="ChkSettingsAutoStart_Changed"/>
+
+                                <CheckBox x:Name="ChkSettingsLoopback" Content="محاسبه ترافیک داخلی سیستم (Loopback / 127.0.0.1)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkSpeedInBits" Content="نمایش واحد سرعت بر حسب بیت (Mbps / Kbps)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkShowSpeedGraph" Content="نمایش نمودار زنده سرعت در پنجره اصلی"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkShowPing" Content="نمایش پینگ لحظه‌ای اینترنت"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkEnableHotkey" Content="کلید میانبر سراسری (Ctrl+Alt+N برای نمایش/مخفی)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock x:Name="LblDailyLimit" Text="هشدار سقف مصرف روزانه (GB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="TxtDailyLimitGb" Height="32" Padding="6,2" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock x:Name="LblMonthlyLimit" Text="هشدار سقف مصرف ماهانه (GB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="TxtMonthlyLimitGb" Height="32" Padding="6,2" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                        BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
+                                    <TextBlock x:Name="TxtSettingsInfoNote" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                               Text="تمام تغییرات بلافاصله روی ویجت اعمال و ذخیره می‌شوند. موقعیت ویجت هم پس از جابجایی با موس به‌صورت خودکار ذخیره خواهد شد."/>
+                                </Border>
+
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button x:Name="BtnInstallWindows" Content="نصب در ویندوز (Start Menu و Installed Apps)" Margin="0,0,10,8" Click="BtnInstallWindows_Click"/>
+                                    <Button x:Name="BtnResetAllSettings" Content="بازگردانی تمام تنظیمات به حالت پیش‌فرض" Margin="0,0,10,8" Click="BtnResetAllSettings_Click"/>
+                                    <Button x:Name="BtnResetDaily" Content="صفر کردن آمار امروز و ماه" Margin="0,0,0,8" Click="BtnResetDaily_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Action Buttons aligned on the same row as the Tabs -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,0,0" Panel.ZIndex="2">
+            <Button x:Name="BtnPause" Content="توقف موقت" Padding="10,6" Click="BtnPause_Click" Margin="0,0,6,0"/>
+            <Button x:Name="BtnReset" Content="ریست آمار" Padding="10,6" Click="BtnReset_Click" Margin="0,0,6,0"/>
+            <Button x:Name="BtnExportCsv" Content="خروجی CSV" Padding="10,6" Click="BtnExportCsv_Click"/>
+        </StackPanel>
+
+        <!-- Footer -->
+        <TextBlock Grid.Row="5" x:Name="TxtFooter" Text="کلیک راست روی هر برنامه برای بستن پروسه یا باز کردن مسیر فایل."
+                   FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,10,0,0"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
