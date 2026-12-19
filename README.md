@@ -5,7 +5,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20(Universal)-0284C7?style=for-the-badge)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
-A modern, lightweight Windows per-application network traffic & system monitor built with **WPF (.NET 8)** and **ETW (Event Tracing for Windows)**.
+A modern, lightweight Windows per-application network traffic & system monitor built with **WPF (.NET 8)** and **ETW (Event Tracing for Windows)**, plus a native **macOS (SwiftUI Universal)** edition.
+
+![NetTrafficMonitor Main Window](docs/screenshot-main.png)
 
 ## Download
 
