@@ -11,7 +11,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20(Universal)-0284C7?style=for-the-badge)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](LICENSE)
 
-یک مانیتور مدرن و سبک برای نمایش مصرف اینترنت به تفکیک هر برنامه و وضعیت سیستم در **ویندوز (WPF / .NET 8 / ETW)** همراه با نسخهٔ بومی **مک (SwiftUI Universal)**.
+<p dir="rtl">
+<b>NetTrafficMonitor</b> ابزاری مدرن، رایگان و سبک برای پایش لحظه‌ای و تاریخی مصرف اینترنت به تفکیک هر برنامه و نمایش وضعیت سیستم در <b>ویندوز ۱۰ و ۱۱</b> (ساخته‌شده با WPF و .NET 8) و <b>مک</b> (نسخهٔ بومی SwiftUI) است.
+</p>
 
 ![تصویر پنجره اصلی NetTrafficMonitor](docs/screenshot-main.png)
 
