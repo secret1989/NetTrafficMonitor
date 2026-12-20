@@ -210,6 +210,12 @@ public static class LocalizationService
         ["ColLocal"] = ("آدرس محلی", "Local Address", "ناونیشانی ناوخۆیی"),
         ["ColRemote"] = ("آدرس مقصد (Remote IP)", "Remote Address", "ناونیشانی مەبەست (Remote IP)"),
         ["ColState"] = ("وضعیت", "State", "دۆخ"),
-        ["ConnCount"] = ("تعداد اتصالات فعال: {0}", "Active connections: {0}", "ژمارەی پەیوەندییە چالاکەکان: {0}")
+        ["ConnCount"] = ("تعداد اتصالات فعال: {0}", "Active connections: {0}", "ژمارەی پەیوەندییە چالاکەکان: {0}"),
+
+        ["SettingsShowEdgeDock"] = ("ویجت کشویی لبه راست دسکتاپ (شبیه PC Manager)", "Desktop right-edge slide-out dock (PC Manager style)", "ویجێتی خلیسکاوی لێواری ڕاستی شاشە (وەک PC Manager)"),
+        ["TrayShowEdgeDock"] = ("ویجت کشویی لبه راست صفحه", "Show Right-Edge Dock", "پیشاندانی ویجێتی لێواری ڕاست"),
+        ["EdgeTopApps"] = ("پرمصرف‌ترین برنامه‌های لحظه‌ای", "Top Active Apps", "بەکارهێنەرترین بەرنامەکان"),
+        ["EdgeNoActive"] = ("ترافیک فعالی در لحظه نیست", "No active traffic right now", "ترافیکی چالاک نییە"),
+        ["EdgePinTip"] = ("پین کردن پنل (باز بماند)", "Pin panel open", "پینکردنی پانێڵ")
     };
 }

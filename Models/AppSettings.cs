@@ -40,6 +40,7 @@ public sealed class AppSettings
     public string Language { get; set; } = "fa";
     public AppThemeMode AppTheme { get; set; } = AppThemeMode.AutoWindows;
     public bool ShowFloatingWidget { get; set; } = true;
+    public bool ShowEdgeDock { get; set; } = true;
     public bool IncludeLoopback { get; set; } = false;
     public bool SpeedInBits { get; set; } = false;
     public string SelectedAdapterId { get; set; } = string.Empty;
@@ -67,4 +68,5 @@ public sealed class AppSettings
 
     public double? WidgetLeft { get; set; }
     public double? WidgetTop { get; set; }
+    public double? EdgeDockTop { get; set; }
 }

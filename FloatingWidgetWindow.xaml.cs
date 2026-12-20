@@ -18,7 +18,6 @@ public partial class FloatingWidgetWindow : Window
 {
     private AppSettings _settings = new();
     private bool _positioned;
-    private int _topmostTick;
     private string _lastDl = string.Empty;
     private string _lastUl = string.Empty;
     private string _lastCpu = string.Empty;
@@ -41,6 +40,7 @@ public partial class FloatingWidgetWindow : Window
             EnsureTopmost();
         };
         Deactivated += (_, _) => EnsureTopmost();
+        IsVisibleChanged += (_, _) => { if (IsVisible) Dispatcher.BeginInvoke(EnsureTopmost); };
         SizeChanged += (_, _) => ClampToScreen();
         SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
         Closed += (_, _) => SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
@@ -360,10 +360,7 @@ public partial class FloatingWidgetWindow : Window
         if (_lastRam != ram) { _lastRam = ram; TxtWidgetRam.Text = ram; }
         if (_lastTot != tot) { _lastTot = tot; TxtWidgetTotal.Text = tot; }
 
-        if (++_topmostTick % 5 == 0)
-        {
-            EnsureTopmost();
-        }
+        EnsureTopmost();
     }
 
     public void ResetPosition()

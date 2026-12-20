@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _saveDebounceTimer;
     private readonly FloatingWidgetWindow _floatingWidget;
+    private readonly EdgeDockWindow _edgeDock;
     private readonly TrayIconManager _trayManager;
     private AppSettings _settings;
     private DateTime _lastTick = DateTime.UtcNow;
@@ -93,9 +94,24 @@ public partial class MainWindow : Window
             _floatingWidget.Show();
         }
 
-        _trayManager = new TrayIconManager(widgetVisible: _settings.ShowFloatingWidget, autoStartEnabled: autoStartEnabled);
+        _edgeDock = new EdgeDockWindow();
+        _edgeDock.SetSavedTop(_settings.EdgeDockTop);
+        _edgeDock.OpenMainRequested += () => Dispatcher.Invoke(RestoreFromTray);
+        _edgeDock.TogglePauseRequested += () => Dispatcher.Invoke(() => BtnPause_Click(BtnPause, new RoutedEventArgs()));
+        _edgeDock.VerticalPositionChanged += top =>
+        {
+            _settings.EdgeDockTop = top;
+            SettingsService.Save(_settings);
+        };
+        if (_settings.ShowEdgeDock)
+        {
+            _edgeDock.Show();
+        }
+
+        _trayManager = new TrayIconManager(widgetVisible: _settings.ShowFloatingWidget, edgeDockVisible: _settings.ShowEdgeDock, autoStartEnabled: autoStartEnabled);
         _trayManager.ShowMainRequested += () => Dispatcher.Invoke(RestoreFromTray);
         _trayManager.ToggleWidgetRequested += visible => Dispatcher.Invoke(() => SetWidgetVisible(visible));
+        _trayManager.ToggleEdgeDockRequested += visible => Dispatcher.Invoke(() => SetEdgeDockVisible(visible));
         _trayManager.ToggleAutoStartRequested += enabled => Dispatcher.Invoke(() => ApplyAutoStart(enabled));
         _trayManager.ExitRequested += () => Dispatcher.Invoke(ExitApplication);
 
@@ -187,6 +203,7 @@ public partial class MainWindow : Window
         _monitor.Dispose();
         _trayManager.Dispose();
         _floatingWidget.Close();
+        _edgeDock.Close();
     }
 
     private const int HotkeyId = 9001;
@@ -312,10 +329,34 @@ public partial class MainWindow : Window
         if (visible)
         {
             if (!_floatingWidget.IsVisible) _floatingWidget.Show();
+            _floatingWidget.EnsureTopmost();
         }
         else
         {
             if (_floatingWidget.IsVisible) _floatingWidget.Hide();
+        }
+    }
+
+    private void SetEdgeDockVisible(bool visible)
+    {
+        if (_trayManager == null || _edgeDock == null) return;
+
+        _settings.ShowEdgeDock = visible;
+        SettingsService.Save(_settings);
+
+        _syncingToggles = true;
+        ChkShowEdgeDock.IsChecked = visible;
+        _syncingToggles = false;
+        _trayManager.SetEdgeDockChecked(visible);
+
+        if (visible)
+        {
+            _edgeDock.PositionAtRightEdge();
+            if (!_edgeDock.IsVisible) _edgeDock.Show();
+        }
+        else
+        {
+            if (_edgeDock.IsVisible) _edgeDock.Hide();
         }
     }
 
@@ -351,6 +392,7 @@ public partial class MainWindow : Window
         ChkSettingsAutoStart.IsChecked = autoStartEnabled;
         ChkFloatingWidget.IsChecked = _settings.ShowFloatingWidget;
         ChkSettingsShowWidget.IsChecked = _settings.ShowFloatingWidget;
+        ChkShowEdgeDock.IsChecked = _settings.ShowEdgeDock;
         ChkLoopback.IsChecked = _settings.IncludeLoopback;
         ChkSettingsLoopback.IsChecked = _settings.IncludeLoopback;
         ChkSpeedInBits.IsChecked = _settings.SpeedInBits;
@@ -444,6 +486,7 @@ public partial class MainWindow : Window
         foreach (var live in _liveItems)
             live.SpeedInBits = _settings.SpeedInBits;
         SetWidgetVisible(showWidget);
+        SetEdgeDockVisible(ChkShowEdgeDock.IsChecked == true);
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Start();
     }
@@ -597,6 +640,7 @@ public partial class MainWindow : Window
 
         LblSettingsWidgetTitle.Text = LocalizationService.T("SettingsWidgetTitle");
         ChkSettingsShowWidget.Content = LocalizationService.T("SettingsShowWidget");
+        ChkShowEdgeDock.Content = LocalizationService.T("SettingsShowEdgeDock");
         ChkShowCpuInWidget.Content = LocalizationService.T("SettingsShowCpu");
         ChkShowRamInWidget.Content = LocalizationService.T("SettingsShowRam");
         ChkShowTotalInWidget.Content = LocalizationService.T("SettingsShowTotal");
@@ -662,6 +706,7 @@ public partial class MainWindow : Window
 
         _trayManager.RefreshLanguage();
         _floatingWidget.RefreshLanguage();
+        _edgeDock.RefreshLanguage(_monitor.IsPaused);
 
         RefreshComboSelectionText(CmbWidgetLayout);
         RefreshComboSelectionText(CmbWidgetBgMode);
@@ -702,6 +747,9 @@ public partial class MainWindow : Window
     private void BtnResetWidgetPos_Click(object sender, RoutedEventArgs e)
     {
         _floatingWidget.ResetPosition();
+        _edgeDock.PositionAtRightEdge(resetToCenter: true);
+        _settings.EdgeDockTop = null;
+        SettingsService.Save(_settings);
         TxtFooter.Text = LocalizationService.T("WidgetPosResetMsg");
     }
 
@@ -765,6 +813,7 @@ public partial class MainWindow : Window
         PopulateAdapters();
         ApplyLanguage();
         SetWidgetVisible(_settings.ShowFloatingWidget);
+        SetEdgeDockVisible(_settings.ShowEdgeDock);
         TxtFooter.Text = LocalizationService.T("SettingsResetMsg");
     }
 
@@ -888,6 +937,7 @@ public partial class MainWindow : Window
         }
 
         _floatingWidget.UpdateMetrics(totalDlSpeed, totalUlSpeed, cpuPct, ramPct, todayBytes);
+        _edgeDock.UpdateData(totalDlSpeed, totalUlSpeed, cpuPct, ramPct, _pingService.LastLatencyMs, todayBytes, monthBytes, _settings.SpeedInBits, _monitor.IsPaused, _liveItems);
         _trayManager.UpdateSpeed(totalDlSpeed, totalUlSpeed, _settings.SpeedInBits);
 
         _tickCount++;

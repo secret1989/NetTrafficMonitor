@@ -14,6 +14,7 @@ public sealed class TrayIconManager : IDisposable
     private readonly WinForms.NotifyIcon _notifyIcon;
     private readonly WinForms.ToolStripMenuItem _showItem;
     private readonly WinForms.ToolStripMenuItem _widgetItem;
+    private readonly WinForms.ToolStripMenuItem _edgeDockItem;
     private readonly WinForms.ToolStripMenuItem _autoStartItem;
     private readonly WinForms.ToolStripMenuItem _exitItem;
     private readonly Icon _trayIcon;
@@ -21,10 +22,11 @@ public sealed class TrayIconManager : IDisposable
 
     public event Action? ShowMainRequested;
     public event Action<bool>? ToggleWidgetRequested;
+    public event Action<bool>? ToggleEdgeDockRequested;
     public event Action<bool>? ToggleAutoStartRequested;
     public event Action? ExitRequested;
 
-    public TrayIconManager(bool widgetVisible, bool autoStartEnabled)
+    public TrayIconManager(bool widgetVisible, bool edgeDockVisible, bool autoStartEnabled)
     {
         _trayIcon = CreateNetworkIcon();
 
@@ -39,6 +41,13 @@ public sealed class TrayIconManager : IDisposable
         };
         _widgetItem.Click += (_, _) => ToggleWidgetRequested?.Invoke(_widgetItem.Checked);
 
+        _edgeDockItem = new WinForms.ToolStripMenuItem(LocalizationService.T("TrayShowEdgeDock"))
+        {
+            Checked = edgeDockVisible,
+            CheckOnClick = true
+        };
+        _edgeDockItem.Click += (_, _) => ToggleEdgeDockRequested?.Invoke(_edgeDockItem.Checked);
+
         _autoStartItem = new WinForms.ToolStripMenuItem(LocalizationService.T("TrayAutoStart"))
         {
             Checked = autoStartEnabled,
@@ -51,6 +60,7 @@ public sealed class TrayIconManager : IDisposable
 
         menu.Items.Add(_showItem);
         menu.Items.Add(_widgetItem);
+        menu.Items.Add(_edgeDockItem);
         menu.Items.Add(_autoStartItem);
         menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add(_exitItem);
@@ -71,6 +81,7 @@ public sealed class TrayIconManager : IDisposable
         if (_disposed) return;
         _showItem.Text = LocalizationService.T("TrayOpenMain");
         _widgetItem.Text = LocalizationService.T("TrayShowWidget");
+        _edgeDockItem.Text = LocalizationService.T("TrayShowEdgeDock");
         _autoStartItem.Text = LocalizationService.T("TrayAutoStart");
         _exitItem.Text = LocalizationService.T("TrayExit");
     }
@@ -97,6 +108,11 @@ public sealed class TrayIconManager : IDisposable
     public void SetWidgetChecked(bool isChecked)
     {
         if (!_disposed) _widgetItem.Checked = isChecked;
+    }
+
+    public void SetEdgeDockChecked(bool isChecked)
+    {
+        if (!_disposed) _edgeDockItem.Checked = isChecked;
     }
 
     public void SetAutoStartChecked(bool isChecked)

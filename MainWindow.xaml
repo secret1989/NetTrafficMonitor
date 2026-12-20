@@ -639,6 +639,10 @@
                                           Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
 
+                                <CheckBox x:Name="ChkShowEdgeDock" Content="ویجت کشویی لبه راست دسکتاپ (شبیه PC Manager)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
                                 <CheckBox x:Name="ChkShowCpuInWidget" Content="نمایش درصد CPU در ویجت"
                                           Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>

@@ -18,6 +18,7 @@ A modern, lightweight Windows per-application network traffic & system monitor b
 
 - **Real-Time Per-Process Traffic (ETW):** Live download/upload speeds and session totals per process with app icons, expandable search, pause/reset, and CSV export.
 - **Taskbar Floating Widget:** Compact 2×2, horizontal, or vertical floating overlay showing Upload/Download speeds, CPU %, RAM %, and Today's total traffic — with transparent, auto-taskbar, glass, cyber, or custom-color skins, position lock, and click-through mode.
+- **Right-Edge Slide-Out Dock (PC Manager Style):** Slim right-edge desktop handle that smoothly slides out on hover to show live speeds, CPU/RAM progress bars, Ping, Today/Month totals, and Top 3 active apps — with vertical drag repositioning and Pin mode.
 - **Live Speed Graph:** 60-second dual-area gradient sparkline for download and upload speeds with peak indicator.
 - **System Metrics & Ping:** Real-time CPU %, RAM usage, and asynchronous internet latency (Ping).
 - **Daily, Monthly & SRUM History:** Tracks daily/monthly usage (with Wi-Fi vs LAN breakdown), last 30 days table, and Windows SRUM per-app history (`powercfg /srumutil`) with CSV export.
