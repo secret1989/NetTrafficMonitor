@@ -1,3 +1,7 @@
+<p align="center">
+  <b>English</b> | <a href="README.fa.md">فارسی (Persian)</a>
+</p>
+
 # NetTrafficMonitor
 
 [![Latest Release](https://img.shields.io/github/v/release/secret1989/NetTrafficMonitor?style=for-the-badge&color=0EA5E9)](https://github.com/secret1989/NetTrafficMonitor/releases/latest)
