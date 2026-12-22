@@ -8,7 +8,7 @@
         ShowInTaskbar="False"
         ResizeMode="NoResize"
         Width="276"
-        Height="356"
+        Height="384"
         FontFamily="Segoe UI">
     <Grid ClipToBounds="True">
         <!-- Always-visible slim right-edge trigger handle -->
@@ -28,7 +28,7 @@
             </Border.Effect>
         </Border>
 
-        <!-- Slide-out Dock Card -->
+        <!-- Slide-out Dock Card (draggable from anywhere on the card, snaps to Left or Right edge) -->
         <Border x:Name="DockPanelCard"
                 Width="264"
                 HorizontalAlignment="Right"
@@ -38,8 +38,12 @@
                 BorderThickness="1,1,0,1"
                 CornerRadius="14,0,0,14"
                 Padding="13,11"
+                Cursor="SizeAll"
                 MouseEnter="Trigger_MouseEnter"
-                MouseLeave="DockPanel_MouseLeave">
+                MouseLeave="DockPanel_MouseLeave"
+                MouseLeftButtonDown="DragZone_MouseLeftButtonDown"
+                MouseMove="DragZone_MouseMove"
+                MouseLeftButtonUp="DragZone_MouseLeftButtonUp">
             <Border.RenderTransform>
                 <TranslateTransform x:Name="SlideTransform" X="276"/>
             </Border.RenderTransform>
@@ -48,16 +52,14 @@
             </Border.Effect>
 
             <StackPanel>
-                <!-- Header (draggable vertically along right edge) -->
-                <DockPanel x:Name="DockHeader" Margin="0,0,0,10" Background="Transparent" Cursor="SizeNS"
-                           MouseLeftButtonDown="DragZone_MouseLeftButtonDown"
-                           MouseMove="DragZone_MouseMove"
-                           MouseLeftButtonUp="DragZone_MouseLeftButtonUp">
+                <!-- Header -->
+                <DockPanel x:Name="DockHeader" Margin="0,0,0,10" Background="Transparent">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
                         <Image Source="pack://application:,,,/Assets/app.ico" Width="16" Height="16" Margin="0,0,7,0"/>
                         <TextBlock Text="NetTrafficMonitor" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                        <Button x:Name="BtnEdgeSkin" Content="🎨" Padding="5,2" FontSize="11" Margin="0,0,4,0" Click="BtnEdgeSkin_Click" ToolTip="تغییر تم پنل"/>
                         <Button x:Name="BtnPin" Content="📌" Padding="6,2" FontSize="11" Margin="0,0,4,0" Click="BtnPin_Click" ToolTip="Pin panel"/>
                         <Button x:Name="BtnEdgeOpenMain" Content="↗" Padding="7,2" FontSize="11.5" FontWeight="Bold" Click="BtnEdgeOpenMain_Click"/>
                     </StackPanel>
@@ -97,6 +99,18 @@
                         <Border Height="5" Background="{DynamicResource BgSecondary}" CornerRadius="2.5" ClipToBounds="True">
                             <Border x:Name="BarRamFill" HorizontalAlignment="Left" Width="0" Background="#A78BFA" CornerRadius="2.5"/>
                         </Border>
+
+                        <!-- Disk Activity & Laptop Battery Row -->
+                        <DockPanel x:Name="DiskBattRow" Margin="0,7,0,0">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                                <TextBlock x:Name="LblEdgeDisk" Text="دیسک" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,5,0"/>
+                                <TextBlock x:Name="TxtEdgeDisk" Text="0 B/s" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="BattPanel" Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock x:Name="LblEdgeBattery" Text="باتری" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="0,0,4,0"/>
+                                <TextBlock x:Name="TxtEdgeBattery" Text="100%" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}"/>
+                            </StackPanel>
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 

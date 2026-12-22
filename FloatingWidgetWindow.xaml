@@ -19,8 +19,29 @@
             Cursor="SizeAll"
             ToolTip="دوبار کلیک: باز کردن پنجره اصلی | کلیک راست: منو">
         <Border.ContextMenu>
-            <ContextMenu>
+            <ContextMenu x:Name="WidgetContextMenu">
                 <MenuItem x:Name="MenuOpenMain" Header="باز کردن پنجره اصلی" Click="MenuOpenMain_Click"/>
+                <Separator/>
+                <MenuItem x:Name="MenuWidgetSkinSub" Header="پوسته ویجت">
+                    <MenuItem x:Name="MenuSkinTransparent" Header="شفاف (بدون پس‌زمینه)" Tag="0" Click="MenuSelectSkin_Click"/>
+                    <MenuItem x:Name="MenuSkinAuto" Header="هماهنگ با تسک‌بار" Tag="1" Click="MenuSelectSkin_Click"/>
+                    <MenuItem x:Name="MenuSkinGlass" Header="شیشه‌ای مدرن" Tag="3" Click="MenuSelectSkin_Click"/>
+                    <MenuItem x:Name="MenuSkinCyber" Header="سایبری تیره" Tag="4" Click="MenuSelectSkin_Click"/>
+                    <MenuItem x:Name="MenuSkinLiquidGlass" Header="شیشه مایع (Liquid Glass)" Tag="5" Click="MenuSelectSkin_Click"/>
+                    <MenuItem x:Name="MenuSkinCustom" Header="رنگ دلخواه" Tag="2" Click="MenuSelectSkin_Click"/>
+                </MenuItem>
+                <MenuItem x:Name="MenuAppThemeSub" Header="تم برنامه">
+                    <MenuItem x:Name="MenuThemeAuto" Header="خودکار (تم ویندوز)" Tag="0" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeDark" Header="سرمه‌ای مدرن" Tag="1" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeLight" Header="روشن مینیمال" Tag="2" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeOcean" Header="اقیانوسی" Tag="3" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeEmerald" Header="زمردی تیره" Tag="4" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemePurple" Header="بنفش کهکشانی" Tag="5" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeAmoled" Header="مشکی خالص" Tag="6" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeNordic" Header="نوردیک" Tag="7" Click="MenuSelectAppTheme_Click"/>
+                    <MenuItem x:Name="MenuThemeLiquidGlass" Header="شیشه مایع (Liquid Glass)" Tag="8" Click="MenuSelectAppTheme_Click"/>
+                </MenuItem>
+                <Separator/>
                 <MenuItem x:Name="MenuLockPos" Header="قفل کردن موقعیت ویجت" IsCheckable="True" Click="MenuLockPos_Click"/>
                 <MenuItem x:Name="MenuHide" Header="مخفی کردن ویجت" Click="MenuHide_Click"/>
                 <Separator/>

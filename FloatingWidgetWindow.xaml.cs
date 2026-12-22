@@ -29,6 +29,8 @@ public partial class FloatingWidgetWindow : Window
     public event Action? ExitRequested;
     public event Action<double, double>? PositionChanged;
     public event Action<bool>? LockChanged;
+    public event Action<WidgetBackgroundMode>? WidgetSkinSelected;
+    public event Action<AppThemeMode>? AppThemeSelected;
 
     public FloatingWidgetWindow()
     {
@@ -226,6 +228,24 @@ public partial class FloatingWidgetWindow : Window
                     bgIsLight = false;
                     break;
 
+                case WidgetBackgroundMode.LiquidGlass:
+                    byte lgAlpha = (byte)Math.Clamp((int)Math.Round(settings.WidgetOpacity * 210), 105, 225);
+                    var lgBg = new LinearGradientBrush { StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(1, 1) };
+                    lgBg.GradientStops.Add(new GradientStop(Color.FromArgb(lgAlpha, 255, 255, 255), 0.0));
+                    lgBg.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(lgAlpha * 0.9), 226, 240, 255), 0.55));
+                    lgBg.GradientStops.Add(new GradientStop(Color.FromArgb(lgAlpha, 248, 251, 255), 1.0));
+                    var lgRim = new LinearGradientBrush { StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(1, 1) };
+                    lgRim.GradientStops.Add(new GradientStop(Color.FromArgb(245, 255, 255, 255), 0.0));
+                    lgRim.GradientStops.Add(new GradientStop(Color.FromArgb(160, 125, 211, 252), 0.5));
+                    lgRim.GradientStops.Add(new GradientStop(Color.FromArgb(230, 255, 255, 255), 1.0));
+                    WidgetBorder.Background = lgBg;
+                    WidgetBorder.BorderBrush = lgRim;
+                    WidgetBorder.BorderThickness = new Thickness(1);
+                    WidgetBorder.Padding = new Thickness(11, 5, 11, 5);
+                    TextShadow.Opacity = 0.0;
+                    bgIsLight = true;
+                    break;
+
                 case WidgetBackgroundMode.CustomColor:
                     Color custom = ParseHexOrDefault(settings.WidgetCustomBgHex, Color.FromRgb(32, 32, 32));
                     WidgetBorder.Background = new SolidColorBrush(Color.FromArgb(alpha, custom.R, custom.G, custom.B));
@@ -276,6 +296,7 @@ public partial class FloatingWidgetWindow : Window
             };
 
             Color textColor = useDarkText ? Color.FromRgb(24, 24, 27) : Color.FromRgb(248, 250, 252);
+            TextShadow.Color = useDarkText ? Color.FromRgb(255, 255, 255) : Color.FromRgb(0, 0, 0);
             Color dividerColor = useDarkText ? Color.FromArgb(90, 24, 24, 27) : Color.FromArgb(100, 255, 255, 255);
             Color dlArrowColor = useDarkText ? Color.FromRgb(5, 150, 105) : Color.FromRgb(52, 211, 153);
             Color ulArrowColor = useDarkText ? Color.FromRgb(2, 132, 199) : Color.FromRgb(56, 189, 248);
@@ -339,11 +360,57 @@ public partial class FloatingWidgetWindow : Window
 
     public void RefreshLanguage()
     {
+        WidgetContextMenu.FlowDirection = LocalizationService.IsEnglish
+            ? System.Windows.FlowDirection.LeftToRight
+            : System.Windows.FlowDirection.RightToLeft;
+
         WidgetBorder.ToolTip = LocalizationService.T("WidgetTooltip");
         MenuOpenMain.Header = LocalizationService.T("TrayOpenMain");
+        MenuWidgetSkinSub.Header = LocalizationService.T("WidgetMenuSkin");
+        MenuAppThemeSub.Header = LocalizationService.T("WidgetMenuAppTheme");
+
+        MenuSkinTransparent.Header = LocalizationService.T("MenuSkinTransparent");
+        MenuSkinAuto.Header = LocalizationService.T("MenuSkinAuto");
+        MenuSkinGlass.Header = LocalizationService.T("MenuSkinGlass");
+        MenuSkinCyber.Header = LocalizationService.T("MenuSkinCyber");
+        MenuSkinLiquidGlass.Header = LocalizationService.T("MenuSkinLiquidGlass");
+        MenuSkinCustom.Header = LocalizationService.T("MenuSkinCustom");
+
+        MenuThemeAuto.Header = LocalizationService.T("MenuThemeAuto");
+        MenuThemeDark.Header = LocalizationService.T("MenuThemeDark");
+        MenuThemeLight.Header = LocalizationService.T("MenuThemeLight");
+        MenuThemeOcean.Header = LocalizationService.T("MenuThemeOcean");
+        MenuThemeEmerald.Header = LocalizationService.T("MenuThemeEmerald");
+        MenuThemePurple.Header = LocalizationService.T("MenuThemePurple");
+        MenuThemeAmoled.Header = LocalizationService.T("MenuThemeAmoled");
+        MenuThemeNordic.Header = LocalizationService.T("MenuThemeNordic");
+        MenuThemeLiquidGlass.Header = LocalizationService.T("MenuThemeLiquidGlass");
+
+        UpdateThemeCheckmarks();
+
         MenuLockPos.Header = LocalizationService.T("WidgetLockPos");
         MenuHide.Header = LocalizationService.T("WidgetHide");
         MenuExit.Header = LocalizationService.T("TrayExit");
+    }
+
+    private void UpdateThemeCheckmarks()
+    {
+        MenuSkinTransparent.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.Transparent;
+        MenuSkinAuto.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.AutoTaskbar;
+        MenuSkinGlass.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.ModernGlass;
+        MenuSkinCyber.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.CyberDark;
+        MenuSkinLiquidGlass.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.LiquidGlass;
+        MenuSkinCustom.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.CustomColor;
+
+        MenuThemeAuto.IsChecked = _settings.AppTheme == AppThemeMode.AutoWindows;
+        MenuThemeDark.IsChecked = _settings.AppTheme == AppThemeMode.Dark;
+        MenuThemeLight.IsChecked = _settings.AppTheme == AppThemeMode.Light;
+        MenuThemeOcean.IsChecked = _settings.AppTheme == AppThemeMode.OceanBlue;
+        MenuThemeEmerald.IsChecked = _settings.AppTheme == AppThemeMode.EmeraldNight;
+        MenuThemePurple.IsChecked = _settings.AppTheme == AppThemeMode.CosmicPurple;
+        MenuThemeAmoled.IsChecked = _settings.AppTheme == AppThemeMode.AmoledBlack;
+        MenuThemeNordic.IsChecked = _settings.AppTheme == AppThemeMode.NordicFrost;
+        MenuThemeLiquidGlass.IsChecked = _settings.AppTheme == AppThemeMode.LiquidGlass;
     }
 
     public void UpdateMetrics(double downloadBytesPerSec, double uploadBytesPerSec, double cpuPercent, double ramPercent, long todayTotalBytes)
@@ -366,8 +433,21 @@ public partial class FloatingWidgetWindow : Window
     public void ResetPosition()
     {
         var workArea = SystemParameters.WorkArea;
-        Left = workArea.Right - Math.Max(ActualWidth, 180) - 12;
-        Top = workArea.Bottom - Math.Max(ActualHeight, 30) - 10;
+        double screenHeight = SystemParameters.PrimaryScreenHeight;
+        double taskbarHeight = screenHeight - workArea.Bottom;
+        double widgetW = Math.Max(ActualWidth, 180);
+        double widgetH = Math.Max(ActualHeight, 30);
+
+        if (taskbarHeight >= 30)
+        {
+            Left = Math.Max(workArea.Left, workArea.Right - widgetW - 220);
+            Top = workArea.Bottom + Math.Max(2, (taskbarHeight - widgetH) / 2.0);
+        }
+        else
+        {
+            Left = workArea.Right - widgetW - 12;
+            Top = workArea.Bottom - widgetH - 10;
+        }
         PositionChanged?.Invoke(Left, Top);
     }
 
@@ -418,6 +498,19 @@ public partial class FloatingWidgetWindow : Window
     }
 
     private void MenuOpenMain_Click(object sender, RoutedEventArgs e) => OpenMainRequested?.Invoke();
+
+    private void MenuSelectSkin_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem mi && mi.Tag is string s && int.TryParse(s, out int val))
+            WidgetSkinSelected?.Invoke((WidgetBackgroundMode)val);
+    }
+
+    private void MenuSelectAppTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem mi && mi.Tag is string s && int.TryParse(s, out int val))
+            AppThemeSelected?.Invoke((AppThemeMode)val);
+    }
+
     private void MenuLockPos_Click(object sender, RoutedEventArgs e) => LockChanged?.Invoke(MenuLockPos.IsChecked);
     private void MenuHide_Click(object sender, RoutedEventArgs e) => HideWidgetRequested?.Invoke();
     private void MenuExit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();

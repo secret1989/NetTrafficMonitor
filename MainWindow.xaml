@@ -5,26 +5,17 @@
         Title="NetTrafficMonitor — مانیتور مصرف اینترنت برنامه‌ها"
         Icon="pack://application:,,,/Assets/app.ico"
         Height="700" Width="1120"
-        MinHeight="460" MinWidth="680"
+        MinHeight="460" MinWidth="600"
+        SizeChanged="MainWindow_SizeChanged"
         ResizeMode="CanResize"
-        WindowStyle="None"
-        AllowsTransparency="True"
         WindowStartupLocation="CenterScreen"
-        Background="Transparent"
+        Background="{DynamicResource BgPrimary}"
         Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI">
 
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="40"
-                            ResizeBorderThickness="6"
-                            GlassFrameThickness="0"
-                            CornerRadius="12"/>
-    </shell:WindowChrome.WindowChrome>
-
     <Border x:Name="WindowOuterBorder"
-            CornerRadius="12"
-            BorderBrush="{DynamicResource BorderBrushDark}"
-            BorderThickness="1"
+            CornerRadius="0"
+            BorderThickness="0"
             Background="{DynamicResource BgPrimary}">
 
         <Grid>
@@ -34,7 +25,7 @@
             </Grid.RowDefinitions>
 
             <!-- Custom Modern Title Bar -->
-            <Border Grid.Row="0" Background="{DynamicResource TitleBarBg}" CornerRadius="12,12,0,0" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="14,0,8,0">
+            <Border Grid.Row="0" Background="{DynamicResource TitleBarBg}" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="14,0,8,0">
                 <DockPanel LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                         <Image Source="pack://application:,,,/Assets/app.ico" Width="18" Height="18" Margin="0,0,10,0"/>
@@ -46,9 +37,21 @@
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button x:Name="BtnWinMin" Content="—" Style="{StaticResource TitleBarButtonStyle}" Click="BtnWinMin_Click" ToolTip="Minimize"/>
-                        <Button x:Name="BtnWinMax" Content="□" Style="{StaticResource TitleBarButtonStyle}" Click="BtnWinMax_Click" ToolTip="Maximize / Restore"/>
-                        <Button x:Name="BtnWinClose" Content="✕" Style="{StaticResource TitleBarCloseButtonStyle}" Click="BtnWinClose_Click" ToolTip="Minimize to Tray"/>
+                        <Button x:Name="BtnWinMin" Style="{StaticResource TitleBarButtonStyle}" Click="BtnWinMin_Click" ToolTip="Minimize">
+                            <Path Width="10" Height="10" Data="M 0,5 L 10,5"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" SnapsToDevicePixels="True"/>
+                        </Button>
+                        <Button x:Name="BtnWinMax" Style="{StaticResource TitleBarButtonStyle}" Click="BtnWinMax_Click">
+                            <Path x:Name="IconWinMax" Width="10" Height="10" Data="M 2,0.5 L 8,0.5 A 1.5,1.5 0 0 1 9.5,2 L 9.5,8 A 1.5,1.5 0 0 1 8,9.5 L 2,9.5 A 1.5,1.5 0 0 1 0.5,8 L 0.5,2 A 1.5,1.5 0 0 1 2,0.5 Z"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" SnapsToDevicePixels="True"/>
+                        </Button>
+                        <Button x:Name="BtnWinClose" Style="{StaticResource TitleBarCloseButtonStyle}" Click="BtnWinClose_Click" ToolTip="Minimize to Tray">
+                            <Path Width="10" Height="10" Data="M 1,1 L 9,9 M 9,1 L 1,9"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" SnapsToDevicePixels="True"/>
+                        </Button>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -89,6 +92,15 @@
                           Margin="0,4,14,4"
                           Checked="ChkAutoStart_Changed"
                           Unchecked="ChkAutoStart_Changed"/>
+                <Button x:Name="BtnUpdateBanner"
+                        Content="نسخه جدید ↗"
+                        Visibility="Collapsed"
+                        Padding="10,5"
+                        Margin="0,2,10,2"
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource AccentGreen}"
+                        Click="BtnUpdateBanner_Click"/>
                 <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}"
                         BorderThickness="1" CornerRadius="8" Padding="12,6" Margin="0,2">
                     <StackPanel Orientation="Horizontal">
@@ -171,7 +183,7 @@
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="54"/>
+                    <RowDefinition Height="64"/>
                 </Grid.RowDefinitions>
                 <DockPanel Grid.Row="0" Margin="0,0,0,6">
                     <TextBlock x:Name="LblGraphTitle" Text="نمودار زنده سرعت (۶۰ ثانیه اخیر)" FontSize="11" FontWeight="SemiBold"
@@ -196,35 +208,59 @@
                 </DockPanel>
                 <Border Grid.Row="1" Background="{DynamicResource StatsBarBg}" BorderBrush="{DynamicResource BorderBrushDark}"
                         BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-                    <Grid>
+                    <Grid x:Name="GraphPlotGrid" Background="Transparent" Cursor="Cross"
+                          MouseMove="GraphPlot_MouseMove" MouseLeave="GraphPlot_MouseLeave">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.35"/>
-                        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.35"/>
-                        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.35"/>
+                        <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.28"/>
+                        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.28"/>
+                        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrushDark}" BorderThickness="0,0,0,1" Opacity="0.28"/>
 
-                        <Polygon x:Name="GraphDlFill" Grid.RowSpan="4" StrokeThickness="0">
-                            <Polygon.Fill>
+                        <!-- Smooth / Classic Line & Area Paths -->
+                        <Path x:Name="GraphDlFill" Grid.RowSpan="4" StrokeThickness="0" IsHitTestVisible="False">
+                            <Path.Fill>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#4822C55E" Offset="0"/>
-                                    <GradientStop Color="#0522C55E" Offset="1"/>
+                                    <GradientStop Color="#5222C55E" Offset="0"/>
+                                    <GradientStop Color="#0622C55E" Offset="1"/>
                                 </LinearGradientBrush>
-                            </Polygon.Fill>
-                        </Polygon>
-                        <Polygon x:Name="GraphUlFill" Grid.RowSpan="4" StrokeThickness="0">
-                            <Polygon.Fill>
+                            </Path.Fill>
+                        </Path>
+                        <Path x:Name="GraphUlFill" Grid.RowSpan="4" StrokeThickness="0" IsHitTestVisible="False">
+                            <Path.Fill>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#40FB923C" Offset="0"/>
-                                    <GradientStop Color="#05FB923C" Offset="1"/>
+                                    <GradientStop Color="#48FB923C" Offset="0"/>
+                                    <GradientStop Color="#06FB923C" Offset="1"/>
                                 </LinearGradientBrush>
-                            </Polygon.Fill>
-                        </Polygon>
-                        <Polyline x:Name="GraphDlLine" Grid.RowSpan="4" Stroke="#22C55E" StrokeThickness="2" StrokeLineJoin="Round"/>
-                        <Polyline x:Name="GraphUlLine" Grid.RowSpan="4" Stroke="#FB923C" StrokeThickness="1.8" StrokeLineJoin="Round"/>
+                            </Path.Fill>
+                        </Path>
+                        <Path x:Name="GraphDlLine" Grid.RowSpan="4" Stroke="#22C55E" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
+                        <Path x:Name="GraphUlLine" Grid.RowSpan="4" Stroke="#FB923C" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" IsHitTestVisible="False"/>
+
+                        <!-- Modern Equalizer Bars Canvas -->
+                        <Canvas x:Name="GraphBarsCanvas" Grid.RowSpan="4" IsHitTestVisible="False"/>
+
+                        <!-- Live End Dots & Interactive Hover Overlay -->
+                        <Canvas x:Name="GraphOverlayCanvas" Grid.RowSpan="4" IsHitTestVisible="False">
+                            <Ellipse x:Name="GraphDlLiveDot" Width="7" Height="7" Fill="#22C55E" Stroke="#FFFFFF" StrokeThickness="1.2" Visibility="Collapsed"/>
+                            <Ellipse x:Name="GraphUlLiveDot" Width="6" Height="6" Fill="#FB923C" Stroke="#FFFFFF" StrokeThickness="1.2" Visibility="Collapsed"/>
+                            <Line x:Name="GraphHoverLine" Y1="0" Y2="64" Stroke="{DynamicResource TextSecondary}" StrokeThickness="1" StrokeDashArray="2,2" Opacity="0.7" Visibility="Collapsed"/>
+                            <Ellipse x:Name="GraphHoverDlDot" Width="7" Height="7" Fill="#22C55E" Stroke="#FFFFFF" StrokeThickness="1.4" Visibility="Collapsed"/>
+                            <Ellipse x:Name="GraphHoverUlDot" Width="7" Height="7" Fill="#FB923C" Stroke="#FFFFFF" StrokeThickness="1.4" Visibility="Collapsed"/>
+                            <Border x:Name="GraphHoverTip" Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource AccentBlue}"
+                                    BorderThickness="1" CornerRadius="6" Padding="7,3" Visibility="Collapsed">
+                                <TextBlock x:Name="TxtGraphHoverTip" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                            </Border>
+                        </Canvas>
+
+                        <!-- Subtle Y-Axis Scale Labels -->
+                        <TextBlock x:Name="TxtGraphScaleMax" Grid.Row="0" FontSize="9" Foreground="{DynamicResource TextSecondary}" Opacity="0.65"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,1,0,0" IsHitTestVisible="False"/>
+                        <TextBlock x:Name="TxtGraphScaleMid" Grid.Row="2" FontSize="9" Foreground="{DynamicResource TextSecondary}" Opacity="0.55"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,-5,0,0" IsHitTestVisible="False"/>
                     </Grid>
                 </Border>
             </Grid>
@@ -247,9 +283,9 @@
                                 Padding="4"
                                 HorizontalAlignment="Left"
                                 Margin="0,0,0,10">
-                            <UniformGrid Rows="1" IsItemsHost="True"/>
+                            <StackPanel Orientation="Horizontal" IsItemsHost="True"/>
                         </Border>
-                        <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"/>
+                        <ContentPresenter Grid.Row="1" Margin="{TemplateBinding Padding}" ContentSource="SelectedContent"/>
                     </Grid>
                 </ControlTemplate>
             </TabControl.Template>
@@ -643,6 +679,16 @@
                                           Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
 
+                                <TextBlock x:Name="LblEdgeDockSkin" Text="تم و پوسته پنل کشویی کناری" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbEdgeDockSkin" Height="32" Margin="0,0,0,12" SelectionChanged="SettingsControl_Changed">
+                                    <ComboBoxItem x:Name="CmbEdgeSkinAuto" Content="هماهنگ با تم برنامه (پیش‌فرض)"/>
+                                    <ComboBoxItem x:Name="CmbEdgeSkinGlass" Content="شیشه‌ای مدرن (Frosted Glass)"/>
+                                    <ComboBoxItem x:Name="CmbEdgeSkinCyber" Content="سایبری نئون (Cyber Neon)"/>
+                                    <ComboBoxItem x:Name="CmbEdgeSkinAurora" Content="شفق بنفش (Aurora Purple)"/>
+                                    <ComboBoxItem x:Name="CmbEdgeSkinLight" Content="روشن برفی (Clean Frost Light)"/>
+                                    <ComboBoxItem x:Name="CmbEdgeSkinLiquidGlass" Content="شیشه مایع اپل (Liquid Glass)"/>
+                                </ComboBox>
+
                                 <CheckBox x:Name="ChkShowCpuInWidget" Content="نمایش درصد CPU در ویجت"
                                           Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
@@ -679,6 +725,7 @@
                                     <ComboBoxItem x:Name="CmbBgCustom" Content="رنگ دلخواه"/>
                                     <ComboBoxItem x:Name="CmbBgGlass" Content="شیشه‌ای مدرن (Modern Glass)"/>
                                     <ComboBoxItem x:Name="CmbBgCyber" Content="سایبری تیره (Cyber Dark)"/>
+                                    <ComboBoxItem x:Name="CmbBgLiquidGlass" Content="شیشه مایع اپل (Liquid Glass)"/>
                                 </ComboBox>
 
                                 <StackPanel x:Name="PanelCustomBg" Visibility="Collapsed" Margin="0,0,0,12">
@@ -751,6 +798,7 @@
                                     <ComboBoxItem x:Name="CmbThemePurple" Content="بنفش کهکشانی (Cosmic Purple)"/>
                                     <ComboBoxItem x:Name="CmbThemeAmoled" Content="مشکی خالص (AMOLED Black)"/>
                                     <ComboBoxItem x:Name="CmbThemeNordic" Content="نوردیک (Nordic Frost)"/>
+                                    <ComboBoxItem x:Name="CmbThemeLiquidGlass" Content="شیشه مایع اپل (Liquid Glass)"/>
                                 </ComboBox>
 
                                 <TextBlock x:Name="LblSettingsAdapter" Text="کارت شبکه برای آمار سیستم" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
@@ -771,43 +819,58 @@
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
 
                                 <CheckBox x:Name="ChkShowSpeedGraph" Content="نمایش نمودار زنده سرعت در پنجره اصلی"
-                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <TextBlock x:Name="LblGraphStyle" Text="مدل نمایش نمودار سرعت" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
+                                <ComboBox x:Name="CmbGraphStyle" Height="32" Margin="0,0,0,12" SelectionChanged="SettingsControl_Changed">
+                                    <ComboBoxItem x:Name="CmbGraphSmooth" Content="منحنی نرم مدرن (Smooth Curve)"/>
+                                    <ComboBoxItem x:Name="CmbGraphBars" Content="میله‌ای مدرن (Equalizer Bars)"/>
+                                    <ComboBoxItem x:Name="CmbGraphLine" Content="خطی کلاسیک (Crisp Line)"/>
+                                </ComboBox>
 
                                 <CheckBox x:Name="ChkShowPing" Content="نمایش پینگ لحظه‌ای اینترنت"
                                           Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
 
                                 <CheckBox x:Name="ChkEnableHotkey" Content="کلید میانبر سراسری (Ctrl+Alt+N برای نمایش/مخفی)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkAutoHideFullscreen" Content="مخفی کردن خودکار ویجت‌ها در حالت تمام‌صفحه (بازی / ویدیو)"
+                                          Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10"
+                                          Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
+
+                                <CheckBox x:Name="ChkAlertDisconnect" Content="اعلان قطع و وصل شدن اینترنت"
                                           Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,14"
                                           Checked="SettingsControl_Changed" Unchecked="SettingsControl_Changed"/>
 
-                                <Grid Margin="0,0,0,14">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="LblDailyLimit" Text="هشدار سقف مصرف روزانه (GB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="TxtDailyLimitGb" Height="32" Padding="6,2" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock x:Name="LblMonthlyLimit" Text="هشدار سقف مصرف ماهانه (GB)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="TxtMonthlyLimitGb" Height="32" Padding="6,2" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
-                                    </StackPanel>
-                                </Grid>
+                                <StackPanel Margin="0,0,0,10">
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBox x:Name="TxtDailyLimitGb" DockPanel.Dock="Right" Width="72" Height="26" FontSize="11.5" Padding="4,1" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
+                                        <TextBlock x:Name="LblDailyLimit" Text="هشدار سقف مصرف روزانه (GB - صفر = غیرفعال)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBox x:Name="TxtMonthlyLimitGb" DockPanel.Dock="Right" Width="72" Height="26" FontSize="11.5" Padding="4,1" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
+                                        <TextBlock x:Name="LblMonthlyLimit" Text="هشدار سقف مصرف ماهانه (GB - صفر = غیرفعال)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    </DockPanel>
+                                    <DockPanel>
+                                        <TextBox x:Name="TxtSpikeAlertMBps" DockPanel.Dock="Right" Width="72" Height="26" FontSize="11.5" Padding="4,1" TextAlignment="Center" TextChanged="SettingsControl_Changed"/>
+                                        <TextBlock x:Name="LblSpikeAlert" Text="هشدار مصرف ناگهانی پس‌زمینه (MB/s - صفر = غیرفعال)" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    </DockPanel>
+                                </StackPanel>
 
                                 <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}"
-                                        BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14">
-                                    <TextBlock x:Name="TxtSettingsInfoNote" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                                               Text="تمام تغییرات بلافاصله روی ویجت اعمال و ذخیره می‌شوند. موقعیت ویجت هم پس از جابجایی با موس به‌صورت خودکار ذخیره خواهد شد."/>
+                                        BorderThickness="1" CornerRadius="7" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left">
+                                    <TextBlock x:Name="TxtSettingsInfoNote" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextSecondary}"
+                                               Text="تغییرات و موقعیت ویجت به‌صورت خودکار ذخیره می‌شوند"/>
                                 </Border>
 
                                 <WrapPanel Orientation="Horizontal">
-                                    <Button x:Name="BtnInstallWindows" Content="نصب در ویندوز (Start Menu و Installed Apps)" Margin="0,0,10,8" Click="BtnInstallWindows_Click"/>
-                                    <Button x:Name="BtnResetAllSettings" Content="بازگردانی تمام تنظیمات به حالت پیش‌فرض" Margin="0,0,10,8" Click="BtnResetAllSettings_Click"/>
-                                    <Button x:Name="BtnResetDaily" Content="صفر کردن آمار امروز و ماه" Margin="0,0,0,8" Click="BtnResetDaily_Click"/>
+                                    <Button x:Name="BtnCheckUpdate" Content="بررسی بروزرسانی" Padding="9,4" FontSize="11.5" Margin="0,0,6,6" Click="BtnCheckUpdate_Click"/>
+                                    <Button x:Name="BtnInstallWindows" Content="نصب در ویندوز (Start Menu و Installed Apps)" Padding="9,4" FontSize="11.5" Margin="0,0,6,6" Click="BtnInstallWindows_Click"/>
+                                    <Button x:Name="BtnResetAllSettings" Content="بازگردانی تمام تنظیمات به حالت پیش‌فرض" Padding="9,4" FontSize="11.5" Margin="0,0,6,6" Click="BtnResetAllSettings_Click"/>
+                                    <Button x:Name="BtnResetDaily" Content="صفر کردن آمار امروز و ماه" Padding="9,4" FontSize="11.5" Margin="0,0,0,6" Click="BtnResetDaily_Click"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -816,11 +879,11 @@
             </TabItem>
         </TabControl>
 
-        <!-- Action Buttons aligned on the same row as the Tabs -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,0,0" Panel.ZIndex="2">
-            <Button x:Name="BtnPause" Content="توقف موقت" Padding="10,6" Click="BtnPause_Click" Margin="0,0,6,0"/>
-            <Button x:Name="BtnReset" Content="ریست آمار" Padding="10,6" Click="BtnReset_Click" Margin="0,0,6,0"/>
-            <Button x:Name="BtnExportCsv" Content="خروجی CSV" Padding="10,6" Click="BtnExportCsv_Click"/>
+        <!-- Action Buttons aligned on the same row as the Tabs (auto-wraps below on narrow windows) -->
+        <StackPanel x:Name="ActionButtonsPanel" Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,0,0" Panel.ZIndex="2">
+            <Button x:Name="BtnPause" Content="توقف موقت" Padding="9,5" FontSize="12" Click="BtnPause_Click" Margin="0,0,6,0"/>
+            <Button x:Name="BtnReset" Content="ریست آمار" Padding="9,5" FontSize="12" Click="BtnReset_Click" Margin="0,0,6,0"/>
+            <Button x:Name="BtnExportCsv" Content="خروجی CSV" Padding="9,5" FontSize="12" Click="BtnExportCsv_Click"/>
         </StackPanel>
 
         <!-- Footer -->

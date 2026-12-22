@@ -154,6 +154,23 @@ public static class ThemeService
                 AccentBlue: Color.FromRgb(136, 192, 208),
                 AccentAmber: Color.FromRgb(235, 203, 139)),
 
+            AppThemeMode.LiquidGlass => new ThemePalette(
+                BgPrimary: Color.FromRgb(232, 241, 252),
+                BgSecondary: Color.FromRgb(242, 247, 254),
+                BgCard: Color.FromArgb(218, 255, 255, 255),
+                Border: Color.FromArgb(200, 255, 255, 255),
+                CardAccentBorder: Color.FromRgb(186, 230, 253),
+                TextPrimary: Color.FromRgb(15, 23, 42),
+                TextSecondary: Color.FromRgb(51, 65, 85),
+                TitleBarBg: Color.FromRgb(222, 235, 250),
+                StatsBarBg: Color.FromArgb(200, 248, 252, 255),
+                GridHeaderBg: Color.FromRgb(235, 243, 253),
+                GridHeaderFg: Color.FromRgb(30, 41, 59),
+                GridAltRowBg: Color.FromRgb(243, 248, 255),
+                AccentGreen: Color.FromRgb(5, 150, 105),
+                AccentBlue: Color.FromRgb(2, 132, 199),
+                AccentAmber: Color.FromRgb(217, 119, 6)),
+
             _ => new ThemePalette( // Dark (Midnight Slate)
                 BgPrimary: Color.FromRgb(15, 23, 42),
                 BgSecondary: Color.FromRgb(30, 41, 59),
@@ -189,8 +206,38 @@ public static class ThemeService
         SetBrush(res, "AccentAmber", p.AccentAmber);
 
         bool isLight = resolved == AppThemeMode.Light;
-        SetBrush(res, "ButtonHoverBg", isLight ? Color.FromRgb(203, 213, 225) : Color.FromRgb(51, 65, 85));
-        SetBrush(res, "ButtonPressedBg", isLight ? Color.FromRgb(148, 163, 184) : Color.FromRgb(71, 85, 105));
+        if (resolved == AppThemeMode.LiquidGlass)
+        {
+            var bgGrad = new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 1)
+            };
+            bgGrad.GradientStops.Add(new GradientStop(Color.FromRgb(224, 237, 252), 0.0));
+            bgGrad.GradientStops.Add(new GradientStop(Color.FromRgb(241, 245, 255), 0.5));
+            bgGrad.GradientStops.Add(new GradientStop(Color.FromRgb(226, 232, 250), 1.0));
+            bgGrad.Freeze();
+            res["BgPrimary"] = bgGrad;
+
+            var rimBrush = new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 1)
+            };
+            rimBrush.GradientStops.Add(new GradientStop(Color.FromArgb(255, 255, 255, 255), 0.0));
+            rimBrush.GradientStops.Add(new GradientStop(Color.FromArgb(180, 147, 197, 253), 0.5));
+            rimBrush.GradientStops.Add(new GradientStop(Color.FromArgb(240, 255, 255, 255), 1.0));
+            rimBrush.Freeze();
+            res["CardBorderAccent"] = rimBrush;
+
+            SetBrush(res, "ButtonHoverBg", Color.FromRgb(219, 234, 254));
+            SetBrush(res, "ButtonPressedBg", Color.FromRgb(191, 219, 254));
+        }
+        else
+        {
+            SetBrush(res, "ButtonHoverBg", isLight ? Color.FromRgb(203, 213, 225) : Color.FromRgb(51, 65, 85));
+            SetBrush(res, "ButtonPressedBg", isLight ? Color.FromRgb(148, 163, 184) : Color.FromRgb(71, 85, 105));
+        }
     }
 
     private static void SetBrush(ResourceDictionary res, string key, Color color)

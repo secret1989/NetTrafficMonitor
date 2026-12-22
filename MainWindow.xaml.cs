@@ -36,6 +36,19 @@ public partial class MainWindow : Window
     private readonly Queue<double> _ulGraphSamples = new();
     private string? _lastDailyAlertKey;
     private string? _lastMonthlyAlertKey;
+    private bool _isHiddenForFullscreen;
+    private int _consecutivePingFails;
+    private int _consecutivePingSuccesses;
+    private bool _wasOffline;
+    private DateTime _lastNetAlertUtc = DateTime.MinValue;
+    private const int OfflineFailThreshold = 5;
+    private const int OnlineSuccessThreshold = 2;
+    private static readonly TimeSpan NetAlertCooldown = TimeSpan.FromSeconds(60);
+    private readonly Dictionary<string, DateTime> _spikeAlertCooldown = new(StringComparer.OrdinalIgnoreCase);
+    private string? _availableUpdateVersion;
+    private string? _availableUpdateUrl;
+    private string? _availableDownloadUrl;
+    private bool _isUpdating;
 
     public sealed record DailyUsageRow(string Date, string BytesText);
     private readonly ICollectionView _liveView;
@@ -63,7 +76,19 @@ public partial class MainWindow : Window
         StartupService.SyncExePathIfEnabled();
 
         InitializeComponent();
-        SourceInitialized += (_, _) => UpdateGlobalHotkey();
+        SourceInitialized += (_, _) =>
+        {
+            UpdateGlobalHotkey();
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
+            {
+                CaptionHeight = 40,
+                ResizeBorderThickness = new Thickness(6),
+                GlassFrameThickness = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(0),
+                UseAeroCaptionButtons = false
+            });
+            UpdateGlassBackdrop();
+        };
         StateChanged += MainWindow_StateChanged;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
         bool autoStartEnabled = StartupService.IsAutoStartEnabled();
@@ -89,18 +114,51 @@ public partial class MainWindow : Window
             _floatingWidget.ApplySettings(_settings);
             SettingsService.Save(_settings);
         });
+        _floatingWidget.WidgetSkinSelected += skin => Dispatcher.Invoke(() =>
+        {
+            _settings.WidgetBackground = skin;
+            _syncingToggles = true;
+            CmbWidgetBgMode.SelectedIndex = (int)skin;
+            PanelCustomBg.Visibility = _settings.WidgetBackground == WidgetBackgroundMode.CustomColor ? Visibility.Visible : Visibility.Collapsed;
+            _syncingToggles = false;
+            _floatingWidget.ApplySettings(_settings);
+            SettingsService.Save(_settings);
+        });
+        _floatingWidget.AppThemeSelected += theme => Dispatcher.Invoke(() =>
+        {
+            _settings.AppTheme = theme;
+            ThemeService.ApplyTheme(_settings.AppTheme);
+            UpdateGlassBackdrop();
+            _syncingToggles = true;
+            CmbAppTheme.SelectedIndex = (int)theme;
+            _syncingToggles = false;
+            _floatingWidget.ApplySettings(_settings);
+            SettingsService.Save(_settings);
+        });
         if (_settings.ShowFloatingWidget)
         {
             _floatingWidget.Show();
         }
 
         _edgeDock = new EdgeDockWindow();
-        _edgeDock.SetSavedTop(_settings.EdgeDockTop);
+        _edgeDock.SetSavedPosition(_settings.EdgeDockTop, _settings.EdgeDockOnLeft);
+        _edgeDock.ApplySkin(_settings.EdgeDockTheme);
         _edgeDock.OpenMainRequested += () => Dispatcher.Invoke(RestoreFromTray);
         _edgeDock.TogglePauseRequested += () => Dispatcher.Invoke(() => BtnPause_Click(BtnPause, new RoutedEventArgs()));
-        _edgeDock.VerticalPositionChanged += top =>
+        _edgeDock.CycleSkinRequested += () => Dispatcher.Invoke(() =>
+        {
+            int next = ((int)_settings.EdgeDockTheme + 1) % 6;
+            _settings.EdgeDockTheme = (EdgeDockSkin)next;
+            _edgeDock.ApplySkin(_settings.EdgeDockTheme);
+            _syncingToggles = true;
+            CmbEdgeDockSkin.SelectedIndex = next;
+            _syncingToggles = false;
+            SettingsService.Save(_settings);
+        });
+        _edgeDock.DockPositionChanged += (top, onLeft) =>
         {
             _settings.EdgeDockTop = top;
+            _settings.EdgeDockOnLeft = onLeft;
             SettingsService.Save(_settings);
         };
         if (_settings.ShowEdgeDock)
@@ -142,6 +200,8 @@ public partial class MainWindow : Window
         TxtLiveDownload.Text = FormatHelper.FormatSpeed(0, _settings.SpeedInBits);
         TxtLiveUpload.Text = FormatHelper.FormatSpeed(0, _settings.SpeedInBits);
         GraphBorder.Visibility = _settings.ShowSpeedGraph ? Visibility.Visible : Visibility.Collapsed;
+        if (_settings.ShowSpeedGraph && _dlGraphSamples.Count > 0)
+            RedrawSpeedGraph();
         PingCardBorder.Visibility = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
 
         if (!_monitor.IsRunning && !string.IsNullOrEmpty(_monitor.LastError))
@@ -158,6 +218,8 @@ public partial class MainWindow : Window
         _timer.Tick += Timer_Tick;
         _timer.Start();
 
+        _ = CheckForUpdatesAsync(silent: true);
+
         Closing += MainWindow_Closing;
     }
 
@@ -166,7 +228,11 @@ public partial class MainWindow : Window
         if (_settings.AppTheme == AppThemeMode.AutoWindows &&
             e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color or Microsoft.Win32.UserPreferenceCategory.VisualStyle)
         {
-            Dispatcher.BeginInvoke(() => ThemeService.ApplyTheme(AppThemeMode.AutoWindows));
+            Dispatcher.BeginInvoke(() =>
+            {
+                ThemeService.ApplyTheme(AppThemeMode.AutoWindows);
+                UpdateGlassBackdrop();
+            });
         }
     }
 
@@ -200,6 +266,7 @@ public partial class MainWindow : Window
             SettingsService.Save(_settings);
         }
         _dailyTraffic.Save();
+        _systemMetrics.Dispose();
         _monitor.Dispose();
         _trayManager.Dispose();
         _floatingWidget.Close();
@@ -267,21 +334,38 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
+    private static readonly Geometry MaximizeIconGeometry = Geometry.Parse("M 2,0.5 L 8,0.5 A 1.5,1.5 0 0 1 9.5,2 L 9.5,8 A 1.5,1.5 0 0 1 8,9.5 L 2,9.5 A 1.5,1.5 0 0 1 0.5,8 L 0.5,2 A 1.5,1.5 0 0 1 2,0.5 Z");
+    private static readonly Geometry RestoreIconGeometry = Geometry.Parse("M 1.8,2.5 L 6.2,2.5 A 1.3,1.3 0 0 1 7.5,3.8 L 7.5,8.2 A 1.3,1.3 0 0 1 6.2,9.5 L 1.8,9.5 A 1.3,1.3 0 0 1 0.5,8.2 L 0.5,3.8 A 1.3,1.3 0 0 1 1.8,2.5 Z M 2.5,2.5 L 2.5,1.8 A 1.3,1.3 0 0 1 3.8,0.5 L 8.2,0.5 A 1.3,1.3 0 0 1 9.5,1.8 L 9.5,6.2 A 1.3,1.3 0 0 1 8.2,7.5 L 7.5,7.5");
+
+    private void MainWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (ActionButtonsPanel == null || MainTabs == null) return;
+        bool narrow = ActualWidth < 840;
+        if (narrow)
+        {
+            ActionButtonsPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            ActionButtonsPanel.Margin = new Thickness(0, 44, 0, 0);
+            MainTabs.Padding = new Thickness(0, 36, 0, 0);
+        }
+        else
+        {
+            ActionButtonsPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+            ActionButtonsPanel.Margin = new Thickness(0, 5, 0, 0);
+            MainTabs.Padding = new Thickness(0);
+        }
+    }
+
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
         if (WindowState == WindowState.Maximized)
         {
-            WindowOuterBorder.CornerRadius = new CornerRadius(0);
-            WindowOuterBorder.BorderThickness = new Thickness(0);
             WindowOuterBorder.Padding = new Thickness(7);
-            BtnWinMax.Content = "❐";
+            IconWinMax.Data = RestoreIconGeometry;
         }
         else
         {
-            WindowOuterBorder.CornerRadius = new CornerRadius(12);
-            WindowOuterBorder.BorderThickness = new Thickness(1);
             WindowOuterBorder.Padding = new Thickness(0);
-            BtnWinMax.Content = "□";
+            IconWinMax.Data = MaximizeIconGeometry;
         }
     }
 
@@ -410,6 +494,8 @@ public partial class MainWindow : Window
             _ => 0
         };
         CmbAppTheme.SelectedIndex = (int)_settings.AppTheme;
+        CmbGraphStyle.SelectedIndex = (int)_settings.GraphStyle;
+        CmbEdgeDockSkin.SelectedIndex = (int)_settings.EdgeDockTheme;
         CmbWidgetLayout.SelectedIndex = (int)_settings.WidgetLayout;
         CmbWidgetBgMode.SelectedIndex = (int)_settings.WidgetBackground;
         CmbWidgetTextColor.SelectedIndex = (int)_settings.WidgetTextColor;
@@ -427,8 +513,11 @@ public partial class MainWindow : Window
 
         ChkShowSpeedGraph.IsChecked = _settings.ShowSpeedGraph;
         ChkShowPing.IsChecked = _settings.ShowPing;
+        ChkAutoHideFullscreen.IsChecked = _settings.AutoHideInFullscreen;
+        ChkAlertDisconnect.IsChecked = _settings.AlertOnDisconnect;
         TxtDailyLimitGb.Text = _settings.DailyLimitGb.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         TxtMonthlyLimitGb.Text = _settings.MonthlyLimitGb.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        TxtSpikeAlertMBps.Text = _settings.SpikeAlertMBps.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
         _syncingToggles = prev;
     }
@@ -441,6 +530,8 @@ public partial class MainWindow : Window
         bool includeLoopback = ChkSettingsLoopback.IsChecked == true;
 
         _settings.WidgetLayout = (WidgetLayoutMode)Math.Max(0, CmbWidgetLayout.SelectedIndex);
+        _settings.EdgeDockTheme = (EdgeDockSkin)Math.Max(0, CmbEdgeDockSkin.SelectedIndex);
+        _edgeDock.ApplySkin(_settings.EdgeDockTheme);
         _settings.WidgetBackground = (WidgetBackgroundMode)Math.Max(0, CmbWidgetBgMode.SelectedIndex);
         _settings.WidgetTextColor = (WidgetTextColorMode)Math.Max(0, CmbWidgetTextColor.SelectedIndex);
         string rawHex = TxtCustomBgHex.Text.Trim();
@@ -454,15 +545,24 @@ public partial class MainWindow : Window
         _settings.IncludeLoopback = includeLoopback;
         _settings.SpeedInBits = ChkSpeedInBits.IsChecked == true;
         _settings.ShowSpeedGraph = ChkShowSpeedGraph.IsChecked == true;
+        _settings.GraphStyle = (SpeedGraphStyle)Math.Max(0, CmbGraphStyle.SelectedIndex);
         _settings.ShowPing = ChkShowPing.IsChecked == true;
         _settings.EnableGlobalHotkey = ChkEnableHotkey.IsChecked == true;
         UpdateGlobalHotkey();
+        _settings.AutoHideInFullscreen = ChkAutoHideFullscreen.IsChecked == true;
+        if (!_settings.AutoHideInFullscreen && _isHiddenForFullscreen)
+            RestoreFromFullscreen();
+        _settings.AlertOnDisconnect = ChkAlertDisconnect.IsChecked == true;
         if (double.TryParse(TxtDailyLimitGb.Text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double dLim) && dLim >= 0)
             _settings.DailyLimitGb = dLim;
         if (double.TryParse(TxtMonthlyLimitGb.Text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double mLim) && mLim >= 0)
             _settings.MonthlyLimitGb = mLim;
+        if (double.TryParse(TxtSpikeAlertMBps.Text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double spikeLim) && spikeLim >= 0)
+            _settings.SpikeAlertMBps = spikeLim;
 
         GraphBorder.Visibility = _settings.ShowSpeedGraph ? Visibility.Visible : Visibility.Collapsed;
+        if (_settings.ShowSpeedGraph && _dlGraphSamples.Count > 0)
+            RedrawSpeedGraph();
         PingCardBorder.Visibility = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
         _settings.ShowCpuInWidget = ChkShowCpuInWidget.IsChecked == true;
         _settings.ShowRamInWidget = ChkShowRamInWidget.IsChecked == true;
@@ -522,12 +622,17 @@ public partial class MainWindow : Window
         }
 
         CmbAdapter.SelectedIndex = selectedIdx;
-        ChkShowSpeedGraph.IsChecked = _settings.ShowSpeedGraph;
-        ChkShowPing.IsChecked = _settings.ShowPing;
-        TxtDailyLimitGb.Text = _settings.DailyLimitGb.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        TxtMonthlyLimitGb.Text = _settings.MonthlyLimitGb.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
         _syncingToggles = prev;
+    }
+
+    private void UpdateGlassBackdrop()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        bool isLight = _settings.AppTheme == AppThemeMode.Light
+                       || _settings.AppTheme == AppThemeMode.LiquidGlass
+                       || (_settings.AppTheme == AppThemeMode.AutoWindows && ThemeService.IsWindowsAppsLightTheme());
+        GlassBackdropHelper.ConfigureWindow(hwnd, isLight);
     }
 
     private void CmbAppTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -535,6 +640,8 @@ public partial class MainWindow : Window
         if (_syncingToggles || _floatingWidget == null) return;
         _settings.AppTheme = (AppThemeMode)Math.Max(0, CmbAppTheme.SelectedIndex);
         ThemeService.ApplyTheme(_settings.AppTheme);
+        UpdateGlassBackdrop();
+        _floatingWidget.ApplySettings(_settings);
         SettingsService.Save(_settings);
     }
 
@@ -623,6 +730,12 @@ public partial class MainWindow : Window
         MenuKillProcess.Header = LocalizationService.T("MenuKill");
         MenuOpenLocation.Header = LocalizationService.T("MenuOpenLoc");
         MenuCopyPath.Header = LocalizationService.T("MenuCopyPath");
+        if (GridLive.ContextMenu != null)
+        {
+            GridLive.ContextMenu.FlowDirection = LocalizationService.IsEnglish
+                ? System.Windows.FlowDirection.LeftToRight
+                : System.Windows.FlowDirection.RightToLeft;
+        }
 
         BtnExportHistoryCsv.Content = LocalizationService.T("BtnExportHistoryCsv");
 
@@ -641,6 +754,13 @@ public partial class MainWindow : Window
         LblSettingsWidgetTitle.Text = LocalizationService.T("SettingsWidgetTitle");
         ChkSettingsShowWidget.Content = LocalizationService.T("SettingsShowWidget");
         ChkShowEdgeDock.Content = LocalizationService.T("SettingsShowEdgeDock");
+        LblEdgeDockSkin.Text = LocalizationService.T("SettingsEdgeDockSkinLabel");
+        CmbEdgeSkinAuto.Content = LocalizationService.T("EdgeSkinAuto");
+        CmbEdgeSkinGlass.Content = LocalizationService.T("EdgeSkinGlass");
+        CmbEdgeSkinCyber.Content = LocalizationService.T("EdgeSkinCyber");
+        CmbEdgeSkinAurora.Content = LocalizationService.T("EdgeSkinAurora");
+        CmbEdgeSkinLight.Content = LocalizationService.T("EdgeSkinLight");
+        CmbEdgeSkinLiquidGlass.Content = LocalizationService.T("EdgeSkinLiquidGlass");
         ChkShowCpuInWidget.Content = LocalizationService.T("SettingsShowCpu");
         ChkShowRamInWidget.Content = LocalizationService.T("SettingsShowRam");
         ChkShowTotalInWidget.Content = LocalizationService.T("SettingsShowTotal");
@@ -657,6 +777,7 @@ public partial class MainWindow : Window
         CmbBgCustom.Content = LocalizationService.T("BgCustom");
         CmbBgGlass.Content = LocalizationService.T("BgModernGlass");
         CmbBgCyber.Content = LocalizationService.T("BgCyberDark");
+        CmbBgLiquidGlass.Content = LocalizationService.T("BgLiquidGlass");
         LblCustomHex.Text = LocalizationService.T("CustomHexLabel");
         BtnColorDark.Content = LocalizationService.T("ColorDark");
         BtnColorNavy.Content = LocalizationService.T("ColorNavy");
@@ -684,6 +805,7 @@ public partial class MainWindow : Window
         CmbThemePurple.Content = LocalizationService.T("ThemePurple");
         CmbThemeAmoled.Content = LocalizationService.T("ThemeAmoled");
         CmbThemeNordic.Content = LocalizationService.T("ThemeNordic");
+        CmbThemeLiquidGlass.Content = LocalizationService.T("ThemeLiquidGlass");
         LblSettingsAdapter.Text = LocalizationService.T("SettingsAdapterLabel");
         if (CmbAdapter.Items.Count > 0 && CmbAdapter.Items[0] is System.Windows.Controls.ComboBoxItem allItem)
             allItem.Content = LocalizationService.T("AllAdapters");
@@ -691,11 +813,24 @@ public partial class MainWindow : Window
         ChkSettingsLoopback.Content = LocalizationService.T("SettingsLoopback");
         ChkSpeedInBits.Content = LocalizationService.T("SettingsSpeedBits");
         ChkShowSpeedGraph.Content = LocalizationService.T("SettingsShowGraph");
+        LblGraphStyle.Text = LocalizationService.T("SettingsGraphStyleLabel");
+        CmbGraphSmooth.Content = LocalizationService.T("GraphStyleSmooth");
+        CmbGraphBars.Content = LocalizationService.T("GraphStyleBars");
+        CmbGraphLine.Content = LocalizationService.T("GraphStyleLine");
         ChkShowPing.Content = LocalizationService.T("SettingsShowPing");
         ChkEnableHotkey.Content = LocalizationService.T("SettingsHotkey");
+        ChkAutoHideFullscreen.Content = LocalizationService.T("SettingsAutoHideFullscreen");
+        ChkAlertDisconnect.Content = LocalizationService.T("SettingsAlertDisconnect");
         LblDailyLimit.Text = LocalizationService.T("SettingsDailyLimit");
         LblMonthlyLimit.Text = LocalizationService.T("SettingsMonthlyLimit");
+        LblSpikeAlert.Text = LocalizationService.T("SettingsSpikeAlert");
         TxtSettingsInfoNote.Text = LocalizationService.T("SettingsInfoNote");
+        TxtSettingsInfoNote.FlowDirection = LocalizationService.IsEnglish
+            ? System.Windows.FlowDirection.LeftToRight
+            : System.Windows.FlowDirection.RightToLeft;
+        BtnCheckUpdate.Content = LocalizationService.T("BtnCheckUpdate");
+        if (!string.IsNullOrEmpty(_availableUpdateVersion))
+            BtnUpdateBanner.Content = string.Format(LocalizationService.T("UpdateBannerText"), "v" + _availableUpdateVersion);
         BtnInstallWindows.Content = InstallerService.IsInstalled()
             ? LocalizationService.T("BtnInstallDone")
             : LocalizationService.T("BtnInstallWindows");
@@ -712,6 +847,8 @@ public partial class MainWindow : Window
         RefreshComboSelectionText(CmbWidgetBgMode);
         RefreshComboSelectionText(CmbWidgetTextColor);
         RefreshComboSelectionText(CmbAppTheme);
+        RefreshComboSelectionText(CmbGraphStyle);
+        RefreshComboSelectionText(CmbEdgeDockSkin);
         RefreshComboSelectionText(CmbAdapter);
     }
 
@@ -722,11 +859,6 @@ public partial class MainWindow : Window
         int idx = cmb.SelectedIndex;
         cmb.SelectedIndex = -1;
         cmb.SelectedIndex = idx;
-        ChkShowSpeedGraph.IsChecked = _settings.ShowSpeedGraph;
-        ChkShowPing.IsChecked = _settings.ShowPing;
-        TxtDailyLimitGb.Text = _settings.DailyLimitGb.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        TxtMonthlyLimitGb.Text = _settings.MonthlyLimitGb.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
         _syncingToggles = prev;
     }
 
@@ -749,6 +881,7 @@ public partial class MainWindow : Window
         _floatingWidget.ResetPosition();
         _edgeDock.PositionAtRightEdge(resetToCenter: true);
         _settings.EdgeDockTop = null;
+        _settings.EdgeDockOnLeft = false;
         SettingsService.Save(_settings);
         TxtFooter.Text = LocalizationService.T("WidgetPosResetMsg");
     }
@@ -800,15 +933,31 @@ public partial class MainWindow : Window
 
     private void BtnResetAllSettings_Click(object sender, RoutedEventArgs e)
     {
-        _settings = new AppSettings();
+        double? prevWidgetLeft = _settings.WidgetLeft;
+        double? prevWidgetTop = _settings.WidgetTop;
+        double? prevEdgeTop = _settings.EdgeDockTop;
+        bool prevEdgeLeft = _settings.EdgeDockOnLeft;
+
+        _settings = new AppSettings
+        {
+            WidgetLeft = prevWidgetLeft,
+            WidgetTop = prevWidgetTop,
+            EdgeDockTop = prevEdgeTop,
+            EdgeDockOnLeft = prevEdgeLeft
+        };
         ThemeService.ApplyTheme(_settings.AppTheme);
+        UpdateGlassBackdrop();
+        UpdateGlobalHotkey();
+        if (_isHiddenForFullscreen) RestoreFromFullscreen();
         LocalizationService.SetLanguage(_settings.Language);
         SettingsService.Save(_settings);
         _monitor.IncludeLoopback = _settings.IncludeLoopback;
         _floatingWidget.ApplySettings(_settings);
-        _floatingWidget.ResetPosition();
+        _edgeDock.ApplySkin(_settings.EdgeDockTheme);
         SyncSettingsToUi(StartupService.IsAutoStartEnabled());
         GraphBorder.Visibility = _settings.ShowSpeedGraph ? Visibility.Visible : Visibility.Collapsed;
+        if (_settings.ShowSpeedGraph && _dlGraphSamples.Count > 0)
+            RedrawSpeedGraph();
         PingCardBorder.Visibility = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
         PopulateAdapters();
         ApplyLanguage();
@@ -907,7 +1056,7 @@ public partial class MainWindow : Window
         var (sysRx, sysTx) = NetworkMonitorService.GetSystemAdapterTotals(_settings.SelectedAdapterId);
         TxtSystemBootTotal.Text = $"↓ {FormatHelper.FormatBytes(sysRx)}  |  ↑ {FormatHelper.FormatBytes(sysTx)}";
 
-        var (cpuPct, ramPct, usedGb, totalGb) = _systemMetrics.Sample();
+        var (cpuPct, ramPct, usedGb, totalGb, diskBps, battPct, isCharging) = _systemMetrics.Sample();
         TxtCpuUsage.Text = $"{cpuPct:0}%";
         TxtRamUsage.Text = $"{ramPct:0}% ({usedGb:0.0} / {totalGb:0.0} GB)";
 
@@ -921,9 +1070,13 @@ public partial class MainWindow : Window
             UpdateSpeedGraph(totalDlSpeed, totalUlSpeed);
 
         CheckDataLimits(todayBytes, monthBytes);
+        CheckBackgroundSpikes();
 
-        if (_settings.ShowPing && _tickCount % 3 == 0)
+        if ((_settings.ShowPing || _settings.AlertOnDisconnect) && _tickCount % 3 == 0)
             _ = UpdatePingAsync();
+
+        if (_settings.AutoHideInFullscreen && _tickCount % 2 == 0)
+            UpdateFullscreenAutoHide();
 
         if (TabHistory.IsSelected && _tickCount % 10 == 0)
             RefreshDailyHistoryTable();
@@ -937,7 +1090,7 @@ public partial class MainWindow : Window
         }
 
         _floatingWidget.UpdateMetrics(totalDlSpeed, totalUlSpeed, cpuPct, ramPct, todayBytes);
-        _edgeDock.UpdateData(totalDlSpeed, totalUlSpeed, cpuPct, ramPct, _pingService.LastLatencyMs, todayBytes, monthBytes, _settings.SpeedInBits, _monitor.IsPaused, _liveItems);
+        _edgeDock.UpdateData(totalDlSpeed, totalUlSpeed, cpuPct, ramPct, diskBps, battPct, isCharging, _pingService.LastLatencyMs, _pingService.JitterMs, _pingService.PacketLossPercent, todayBytes, monthBytes, _settings.SpeedInBits, _monitor.IsPaused, _liveItems);
         _trayManager.UpdateSpeed(totalDlSpeed, totalUlSpeed, _settings.SpeedInBits);
 
         _tickCount++;
@@ -969,39 +1122,198 @@ public partial class MainWindow : Window
         RedrawSpeedGraph();
     }
 
+    private static readonly SolidColorBrush GraphBarDlBrush = CreateFrozenBrush(0xCC, 0x22, 0xC5, 0x5E);
+    private static readonly SolidColorBrush GraphBarUlBrush = CreateFrozenBrush(0xCC, 0xFB, 0x92, 0x3C);
+    private double _lastGraphMaxVal = 1024.0;
+
+    private static SolidColorBrush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+    {
+        var br = new SolidColorBrush(System.Windows.Media.Color.FromArgb(a, r, g, b));
+        br.Freeze();
+        return br;
+    }
+
     private void RedrawSpeedGraph()
     {
         const int maxSamples = 60;
         double maxVal = 1024.0;
         foreach (var v in _dlGraphSamples) if (v > maxVal) maxVal = v;
         foreach (var v in _ulGraphSamples) if (v > maxVal) maxVal = v;
+        _lastGraphMaxVal = maxVal;
 
         TxtGraphPeak.Text = $"Peak: {FormatHelper.FormatSpeed(maxVal, _settings.SpeedInBits)}";
+        TxtGraphScaleMax.Text = FormatHelper.FormatSpeed(maxVal, _settings.SpeedInBits);
+        TxtGraphScaleMid.Text = FormatHelper.FormatSpeed(maxVal * 0.5, _settings.SpeedInBits);
 
-        double w = Math.Max(200, GraphDlLine.Parent is FrameworkElement fe && fe.ActualWidth > 20 ? fe.ActualWidth : 600);
-        double h = Math.Max(36, GraphDlLine.Parent is FrameworkElement fe2 && fe2.ActualHeight > 20 ? fe2.ActualHeight : 50);
+        double w = Math.Max(200, GraphPlotGrid.ActualWidth > 20 ? GraphPlotGrid.ActualWidth : 600);
+        double h = Math.Max(40, GraphPlotGrid.ActualHeight > 20 ? GraphPlotGrid.ActualHeight : 64);
 
         var dlPts = BuildGraphPoints(_dlGraphSamples, maxVal, w, h, maxSamples);
         var ulPts = BuildGraphPoints(_ulGraphSamples, maxVal, w, h, maxSamples);
-        GraphDlLine.Points = dlPts;
-        GraphUlLine.Points = ulPts;
-        GraphDlFill.Points = BuildAreaPoints(dlPts, h);
-        GraphUlFill.Points = BuildAreaPoints(ulPts, h);
+
+        if (_settings.GraphStyle == SpeedGraphStyle.EqualizerBars)
+        {
+            GraphDlLine.Data = null;
+            GraphUlLine.Data = null;
+            GraphDlFill.Data = null;
+            GraphUlFill.Data = null;
+            GraphDlLiveDot.Visibility = Visibility.Collapsed;
+            GraphUlLiveDot.Visibility = Visibility.Collapsed;
+            RenderEqualizerBars(w, h, maxVal, maxSamples);
+            return;
+        }
+
+        GraphBarsCanvas.Children.Clear();
+        bool smooth = _settings.GraphStyle == SpeedGraphStyle.SmoothCurve;
+
+        GraphDlLine.Data = smooth ? BuildSmoothGeometry(dlPts, h, closedArea: false) : BuildLineGeometry(dlPts, h, closedArea: false);
+        GraphUlLine.Data = smooth ? BuildSmoothGeometry(ulPts, h, closedArea: false) : BuildLineGeometry(ulPts, h, closedArea: false);
+        GraphDlFill.Data = smooth ? BuildSmoothGeometry(dlPts, h, closedArea: true) : BuildLineGeometry(dlPts, h, closedArea: true);
+        GraphUlFill.Data = smooth ? BuildSmoothGeometry(ulPts, h, closedArea: true) : BuildLineGeometry(ulPts, h, closedArea: true);
+
+        if (dlPts.Count > 0)
+        {
+            var lastDl = dlPts[^1];
+            Canvas.SetLeft(GraphDlLiveDot, lastDl.X - 3.5);
+            Canvas.SetTop(GraphDlLiveDot, lastDl.Y - 3.5);
+            GraphDlLiveDot.Visibility = Visibility.Visible;
+        }
+        else GraphDlLiveDot.Visibility = Visibility.Collapsed;
+
+        if (ulPts.Count > 0)
+        {
+            var lastUl = ulPts[^1];
+            Canvas.SetLeft(GraphUlLiveDot, lastUl.X - 3.0);
+            Canvas.SetTop(GraphUlLiveDot, lastUl.Y - 3.0);
+            GraphUlLiveDot.Visibility = Visibility.Visible;
+        }
+        else GraphUlLiveDot.Visibility = Visibility.Collapsed;
     }
 
-    private static PointCollection BuildAreaPoints(PointCollection linePts, double height)
+    private void RenderEqualizerBars(double width, double height, double maxVal, int maxSamples)
     {
-        var area = new PointCollection(linePts.Count + 2);
-        if (linePts.Count == 0) return area;
-        area.Add(new System.Windows.Point(linePts[0].X, height));
-        foreach (var pt in linePts) area.Add(pt);
-        area.Add(new System.Windows.Point(linePts[^1].X, height));
-        return area;
+        GraphBarsCanvas.Children.Clear();
+        int count = _dlGraphSamples.Count;
+        if (count == 0) return;
+
+        var dlArr = _dlGraphSamples.ToArray();
+        var ulArr = _ulGraphSamples.ToArray();
+        double slotW = width / maxSamples;
+        double barW = Math.Max(2.0, (slotW - 2.0) * 0.5);
+        int startOffset = maxSamples - count;
+
+        for (int i = 0; i < count; i++)
+        {
+            double baseX = (startOffset + i) * slotW + 1.0;
+
+            double dlRatio = Math.Clamp(dlArr[i] / maxVal, 0, 1);
+            double dlH = Math.Max(dlArr[i] > 10 ? 3.0 : 1.0, dlRatio * (height - 4));
+            var dlRect = new System.Windows.Shapes.Rectangle
+            {
+                Width = barW,
+                Height = dlH,
+                RadiusX = 1.5,
+                RadiusY = 1.5,
+                Fill = GraphBarDlBrush
+            };
+            Canvas.SetLeft(dlRect, baseX);
+            Canvas.SetTop(dlRect, height - dlH);
+            GraphBarsCanvas.Children.Add(dlRect);
+
+            if (i < ulArr.Length)
+            {
+                double ulRatio = Math.Clamp(ulArr[i] / maxVal, 0, 1);
+                double ulH = Math.Max(ulArr[i] > 10 ? 3.0 : 1.0, ulRatio * (height - 4));
+                var ulRect = new System.Windows.Shapes.Rectangle
+                {
+                    Width = barW,
+                    Height = ulH,
+                    RadiusX = 1.5,
+                    RadiusY = 1.5,
+                    Fill = GraphBarUlBrush
+                };
+                Canvas.SetLeft(ulRect, baseX + barW + 0.5);
+                Canvas.SetTop(ulRect, height - ulH);
+                GraphBarsCanvas.Children.Add(ulRect);
+            }
+        }
     }
 
-    private static PointCollection BuildGraphPoints(Queue<double> samples, double maxVal, double width, double height, int maxSamples)
+    private static Geometry? BuildLineGeometry(List<System.Windows.Point> pts, double height, bool closedArea)
     {
-        var pts = new PointCollection(samples.Count);
+        if (pts.Count == 0) return null;
+        var geom = new StreamGeometry();
+        using (var ctx = geom.Open())
+        {
+            if (closedArea)
+            {
+                ctx.BeginFigure(new System.Windows.Point(pts[0].X, height), true, true);
+                ctx.LineTo(pts[0], false, false);
+                for (int i = 1; i < pts.Count; i++) ctx.LineTo(pts[i], false, false);
+                ctx.LineTo(new System.Windows.Point(pts[^1].X, height), false, false);
+            }
+            else
+            {
+                ctx.BeginFigure(pts[0], false, false);
+                for (int i = 1; i < pts.Count; i++) ctx.LineTo(pts[i], true, true);
+            }
+        }
+        geom.Freeze();
+        return geom;
+    }
+
+    private static Geometry? BuildSmoothGeometry(List<System.Windows.Point> pts, double height, bool closedArea)
+    {
+        if (pts.Count == 0) return null;
+        if (pts.Count < 3) return BuildLineGeometry(pts, height, closedArea);
+
+        double minY = 2.0;
+        double maxY = height - 2.0;
+        var geom = new StreamGeometry();
+        using (var ctx = geom.Open())
+        {
+            if (closedArea)
+            {
+                ctx.BeginFigure(new System.Windows.Point(pts[0].X, height), true, true);
+                ctx.LineTo(pts[0], false, false);
+            }
+            else
+            {
+                ctx.BeginFigure(pts[0], false, false);
+            }
+
+            for (int i = 0; i < pts.Count - 1; i++)
+            {
+                var p0 = i > 0 ? pts[i - 1] : pts[i];
+                var p1 = pts[i];
+                var p2 = pts[i + 1];
+                var p3 = i + 2 < pts.Count ? pts[i + 2] : p2;
+
+                double cp1x = p1.X + (p2.X - p0.X) / 6.0;
+                double cp1y = Math.Clamp(p1.Y + (p2.Y - p0.Y) / 6.0, minY, maxY);
+                double cp2x = p2.X - (p3.X - p1.X) / 6.0;
+                double cp2y = Math.Clamp(p2.Y - (p3.Y - p1.Y) / 6.0, minY, maxY);
+
+                ctx.BezierTo(
+                    new System.Windows.Point(cp1x, cp1y),
+                    new System.Windows.Point(cp2x, cp2y),
+                    p2,
+                    !closedArea,
+                    true);
+            }
+
+            if (closedArea)
+            {
+                ctx.LineTo(new System.Windows.Point(pts[^1].X, height), false, false);
+            }
+        }
+        geom.Freeze();
+        return geom;
+    }
+
+    private static List<System.Windows.Point> BuildGraphPoints(Queue<double> samples, double maxVal, double width, double height, int maxSamples)
+    {
+        var pts = new List<System.Windows.Point>(samples.Count);
         int count = samples.Count;
         if (count == 0) return pts;
 
@@ -1012,30 +1324,319 @@ public partial class MainWindow : Window
         {
             double x = (startOffset + i) * stepX;
             double ratio = Math.Clamp(val / maxVal, 0, 1);
-            double y = height - (ratio * (height - 4)) - 2;
+            double y = height - (ratio * (height - 6)) - 3;
             pts.Add(new System.Windows.Point(x, y));
             i++;
         }
         return pts;
     }
 
+    private void GraphPlot_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        const int maxSamples = 60;
+        int count = _dlGraphSamples.Count;
+        if (count == 0) return;
+
+        double w = GraphPlotGrid.ActualWidth;
+        double h = GraphPlotGrid.ActualHeight;
+        if (w <= 20 || h <= 20) return;
+
+        var pos = e.GetPosition(GraphPlotGrid);
+        double stepX = w / Math.Max(1, maxSamples - 1);
+        int slotIdx = Math.Clamp((int)Math.Round(pos.X / stepX), 0, maxSamples - 1);
+        int startOffset = maxSamples - count;
+        int sampleIdx = slotIdx - startOffset;
+
+        if (sampleIdx < 0 || sampleIdx >= count)
+        {
+            GraphPlot_MouseLeave(sender, e);
+            return;
+        }
+
+        var dlArr = _dlGraphSamples.ToArray();
+        var ulArr = _ulGraphSamples.ToArray();
+        double dlVal = dlArr[sampleIdx];
+        double ulVal = sampleIdx < ulArr.Length ? ulArr[sampleIdx] : 0;
+
+        double x = slotIdx * stepX;
+        double dlY = h - (Math.Clamp(dlVal / _lastGraphMaxVal, 0, 1) * (h - 6)) - 3;
+        double ulY = h - (Math.Clamp(ulVal / _lastGraphMaxVal, 0, 1) * (h - 6)) - 3;
+
+        GraphHoverLine.X1 = x;
+        GraphHoverLine.X2 = x;
+        GraphHoverLine.Y2 = h;
+        GraphHoverLine.Visibility = Visibility.Visible;
+
+        Canvas.SetLeft(GraphHoverDlDot, x - 3.5);
+        Canvas.SetTop(GraphHoverDlDot, dlY - 3.5);
+        GraphHoverDlDot.Visibility = Visibility.Visible;
+
+        Canvas.SetLeft(GraphHoverUlDot, x - 3.5);
+        Canvas.SetTop(GraphHoverUlDot, ulY - 3.5);
+        GraphHoverUlDot.Visibility = Visibility.Visible;
+
+        int secsAgo = count - 1 - sampleIdx;
+        string timeTag = secsAgo == 0 ? "now" : $"-{secsAgo}s";
+        TxtGraphHoverTip.Text = $"{timeTag}  |  ↓ {FormatHelper.FormatSpeed(dlVal, _settings.SpeedInBits)}  |  ↑ {FormatHelper.FormatSpeed(ulVal, _settings.SpeedInBits)}";
+        GraphHoverTip.Visibility = Visibility.Visible;
+        GraphHoverTip.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        double tipW = GraphHoverTip.DesiredSize.Width;
+        double tipLeft = x + 10 + tipW > w ? Math.Max(4, x - tipW - 10) : x + 10;
+        Canvas.SetLeft(GraphHoverTip, tipLeft);
+        Canvas.SetTop(GraphHoverTip, 4);
+    }
+
+    private void GraphPlot_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        GraphHoverLine.Visibility = Visibility.Collapsed;
+        GraphHoverDlDot.Visibility = Visibility.Collapsed;
+        GraphHoverUlDot.Visibility = Visibility.Collapsed;
+        GraphHoverTip.Visibility = Visibility.Collapsed;
+    }
+
     private async Task UpdatePingAsync()
     {
-        long ms = await _pingService.ProbeAsync();
+        long? result = await _pingService.ProbeAsync();
+        if (!result.HasValue) return;
+        long ms = result.Value;
         await Dispatcher.BeginInvoke(() =>
         {
+            TxtLivePing.ToolTip = $"Jitter: {_pingService.JitterMs:0.0} ms  |  Loss: {_pingService.PacketLossPercent:0}%";
+
             if (ms < 0)
             {
                 TxtLivePing.Text = LocalizationService.T("PingOffline");
                 TxtLivePing.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentRed");
+
+                _consecutivePingSuccesses = 0;
+                _consecutivePingFails++;
+                if (_consecutivePingFails >= OfflineFailThreshold && !_wasOffline)
+                {
+                    _wasOffline = true;
+                    if (_settings.AlertOnDisconnect && DateTime.UtcNow - _lastNetAlertUtc >= NetAlertCooldown)
+                    {
+                        _lastNetAlertUtc = DateTime.UtcNow;
+                        _trayManager.ShowNotification(
+                            LocalizationService.T("NetOfflineTitle"),
+                            LocalizationService.T("NetOfflineMsg"),
+                            isWarning: true);
+                    }
+                }
             }
             else
             {
                 TxtLivePing.Text = $"{ms} ms";
                 string key = ms < 80 ? "AccentGreen" : (ms < 160 ? "AccentAmber" : "AccentRed");
                 TxtLivePing.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, key);
+
+                _consecutivePingFails = 0;
+                _consecutivePingSuccesses++;
+                if (_wasOffline && _consecutivePingSuccesses >= OnlineSuccessThreshold)
+                {
+                    _wasOffline = false;
+                    if (_settings.AlertOnDisconnect && DateTime.UtcNow - _lastNetAlertUtc >= NetAlertCooldown)
+                    {
+                        _lastNetAlertUtc = DateTime.UtcNow;
+                        _trayManager.ShowNotification(
+                            LocalizationService.T("NetOnlineTitle"),
+                            LocalizationService.T("NetOnlineMsg"),
+                            isWarning: false);
+                    }
+                }
             }
         });
+    }
+
+    private void UpdateFullscreenAutoHide()
+    {
+        bool fs = FullscreenDetector.IsOtherAppFullscreen();
+        if (fs && !_isHiddenForFullscreen)
+        {
+            _isHiddenForFullscreen = true;
+            if (_floatingWidget.IsVisible) _floatingWidget.Hide();
+            if (_edgeDock.IsVisible) _edgeDock.Hide();
+        }
+        else if (!fs && _isHiddenForFullscreen)
+        {
+            RestoreFromFullscreen();
+        }
+    }
+
+    private void RestoreFromFullscreen()
+    {
+        _isHiddenForFullscreen = false;
+        if (_settings.ShowFloatingWidget && !_floatingWidget.IsVisible)
+        {
+            _floatingWidget.Show();
+            _floatingWidget.EnsureTopmost();
+        }
+        if (_settings.ShowEdgeDock && !_edgeDock.IsVisible)
+        {
+            _edgeDock.Show();
+        }
+    }
+
+    private void CheckBackgroundSpikes()
+    {
+        if (_settings.SpikeAlertMBps <= 0 || IsVisible) return;
+        double thresholdBps = _settings.SpikeAlertMBps * 1024.0 * 1024.0;
+        var now = DateTime.UtcNow;
+
+        foreach (var item in _liveItems)
+        {
+            double combined = item.DownloadBytesPerSec + item.UploadBytesPerSec;
+            if (combined < thresholdBps) continue;
+
+            if (_spikeAlertCooldown.TryGetValue(item.ProcessName, out var lastAlert) &&
+                (now - lastAlert).TotalMinutes < 5)
+            {
+                continue;
+            }
+
+            if (_spikeAlertCooldown.Count > 32)
+            {
+                foreach (var stale in _spikeAlertCooldown.Where(kv => (now - kv.Value).TotalMinutes >= 10).Select(kv => kv.Key).ToList())
+                    _spikeAlertCooldown.Remove(stale);
+            }
+
+            _spikeAlertCooldown[item.ProcessName] = now;
+            _trayManager.ShowNotification(
+                LocalizationService.T("SpikeAlertTitle"),
+                string.Format(LocalizationService.T("SpikeAlertMsg"), item.ProcessName, FormatHelper.FormatSpeed(combined, _settings.SpeedInBits)),
+                isWarning: true);
+            break;
+        }
+    }
+
+    private async Task CheckForUpdatesAsync(bool silent)
+    {
+        var result = await UpdateCheckService.CheckForUpdateAsync();
+        await await Dispatcher.InvokeAsync(async () =>
+        {
+            if (result.HasUpdate)
+            {
+                _availableUpdateVersion = result.LatestVersion;
+                _availableUpdateUrl = result.ReleaseUrl;
+                _availableDownloadUrl = result.DownloadAssetUrl;
+                BtnUpdateBanner.Content = string.Format(LocalizationService.T("UpdateBannerText"), "v" + result.LatestVersion);
+                BtnUpdateBanner.Visibility = Visibility.Visible;
+
+                if (silent)
+                {
+                    _trayManager.ShowNotification(
+                        LocalizationService.T("UpdateAvailableTitle"),
+                        string.Format(LocalizationService.T("UpdateAvailableMsg"), "v" + result.LatestVersion),
+                        isWarning: false);
+                }
+                else
+                {
+                    await PromptAndInstallUpdateAsync();
+                }
+            }
+            else if (!silent)
+            {
+                if (!string.IsNullOrEmpty(result.Error))
+                {
+                    MessageBox.Show(LocalizationService.T("UpdateErrorMsg"), LocalizationService.T("ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                else
+                {
+                    MessageBox.Show(
+                        string.Format(LocalizationService.T("UpdateUpToDateMsg"), "v" + UpdateCheckService.CurrentVersion),
+                        LocalizationService.T("InfoTitle"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+            }
+        });
+    }
+
+    private async Task PromptAndInstallUpdateAsync()
+    {
+        if (_isUpdating || string.IsNullOrEmpty(_availableUpdateVersion)) return;
+
+        bool canAutoInstall = !string.IsNullOrEmpty(_availableDownloadUrl);
+        string msgKey = canAutoInstall ? "UpdateAutoPromptMsg" : "UpdateAvailableMsg";
+        var answer = MessageBox.Show(
+            string.Format(LocalizationService.T(msgKey), "v" + _availableUpdateVersion),
+            LocalizationService.T("UpdateAvailableTitle"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        if (!canAutoInstall)
+        {
+            if (!string.IsNullOrEmpty(_availableUpdateUrl))
+                OpenUrl(_availableUpdateUrl);
+            return;
+        }
+
+        _isUpdating = true;
+        BtnCheckUpdate.IsEnabled = false;
+        BtnUpdateBanner.IsEnabled = false;
+        try
+        {
+            var progress = new Progress<int>(pct =>
+            {
+                string status = string.Format(LocalizationService.T("UpdateDownloadingMsg"), pct);
+                TxtFooter.Text = status;
+                BtnUpdateBanner.Content = $"{pct}%";
+            });
+
+            TxtFooter.Text = string.Format(LocalizationService.T("UpdateDownloadingMsg"), 0);
+            var (success, error) = await UpdateCheckService.DownloadAndApplyUpdateAsync(_availableDownloadUrl!, progress);
+            if (success)
+            {
+                TxtFooter.Text = LocalizationService.T("UpdateApplyingMsg");
+                ExitApplication();
+                return;
+            }
+
+            var fallback = MessageBox.Show(
+                string.Format(LocalizationService.T("UpdateDownloadFailedMsg"), error ?? "Unknown error"),
+                LocalizationService.T("ErrorTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (fallback == MessageBoxResult.Yes && !string.IsNullOrEmpty(_availableUpdateUrl))
+                OpenUrl(_availableUpdateUrl);
+        }
+        finally
+        {
+            _isUpdating = false;
+            BtnCheckUpdate.IsEnabled = true;
+            BtnUpdateBanner.IsEnabled = true;
+            if (!string.IsNullOrEmpty(_availableUpdateVersion))
+                BtnUpdateBanner.Content = string.Format(LocalizationService.T("UpdateBannerText"), "v" + _availableUpdateVersion);
+        }
+    }
+
+    private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdating) return;
+        BtnCheckUpdate.IsEnabled = false;
+        try
+        {
+            await CheckForUpdatesAsync(silent: false);
+        }
+        finally
+        {
+            if (!_isUpdating) BtnCheckUpdate.IsEnabled = true;
+        }
+    }
+
+    private async void BtnUpdateBanner_Click(object sender, RoutedEventArgs e)
+    {
+        await PromptAndInstallUpdateAsync();
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private void RefreshDailyHistoryTable()
