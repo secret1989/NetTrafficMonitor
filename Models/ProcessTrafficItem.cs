@@ -19,6 +19,7 @@ public sealed class ProcessTrafficItem : INotifyPropertyChanged
     private long _totalUploadBytes;
     private bool _isActive;
     private bool _speedInBits;
+    private bool _isBlocked;
 
     public int ProcessId { get; init; }
 
@@ -104,6 +105,12 @@ public sealed class ProcessTrafficItem : INotifyPropertyChanged
     {
         get => _isActive;
         set { if (_isActive != value) { _isActive = value; OnPropertyChanged(); } }
+    }
+
+    public bool IsBlocked
+    {
+        get => _isBlocked;
+        set { if (_isBlocked != value) { _isBlocked = value; OnPropertyChanged(); } }
     }
 
     public bool SpeedInBits

@@ -73,6 +73,11 @@ public sealed class TrayIconManager : IDisposable
             ContextMenuStrip = menu
         };
 
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == WinForms.MouseButtons.Left)
+                ShowMainRequested?.Invoke();
+        };
         _notifyIcon.DoubleClick += (_, _) => ShowMainRequested?.Invoke();
     }
 

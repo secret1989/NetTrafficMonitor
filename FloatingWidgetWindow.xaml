@@ -28,6 +28,7 @@
                     <MenuItem x:Name="MenuSkinGlass" Header="شیشه‌ای مدرن" Tag="3" Click="MenuSelectSkin_Click"/>
                     <MenuItem x:Name="MenuSkinCyber" Header="سایبری تیره" Tag="4" Click="MenuSelectSkin_Click"/>
                     <MenuItem x:Name="MenuSkinLiquidGlass" Header="شیشه مایع (Liquid Glass)" Tag="5" Click="MenuSelectSkin_Click"/>
+                    <MenuItem x:Name="MenuSkinDarkPill" Header="کپسول شیشه‌ای تیره (مناسب داک)" Tag="6" Click="MenuSelectSkin_Click"/>
                     <MenuItem x:Name="MenuSkinCustom" Header="رنگ دلخواه" Tag="2" Click="MenuSelectSkin_Click"/>
                 </MenuItem>
                 <MenuItem x:Name="MenuAppThemeSub" Header="تم برنامه">

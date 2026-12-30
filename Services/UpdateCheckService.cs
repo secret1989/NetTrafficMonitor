@@ -11,7 +11,7 @@ namespace NetTrafficMonitor.Services;
 /// </summary>
 public static class UpdateCheckService
 {
-    public const string CurrentVersion = "2.2.0";
+    public const string CurrentVersion = "2.3.0";
     private const string LatestReleaseApi = "https://api.github.com/repos/secret1989/NetTrafficMonitor/releases/latest";
 
     private static readonly HttpClient Http = new()

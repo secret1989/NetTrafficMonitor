@@ -386,10 +386,27 @@
                         </Border>
                         <CheckBox x:Name="ChkLoopback" Content="نمایش ترافیک داخلی (Loopback)" Foreground="{DynamicResource TextSecondary}"
                                   VerticalAlignment="Center" Margin="0,4,12,4" Checked="ChkLoopback_Changed" Unchecked="ChkLoopback_Changed"/>
+                        <Grid VerticalAlignment="Center" Margin="0,2,10,2">
+                            <Button x:Name="BtnBlockedApps" Content="مسدودشده‌ها"
+                                    Padding="10,4" FontSize="11.5"
+                                    Click="BtnBlockedApps_Click"/>
+                            <Border x:Name="BlockedBadgePill" Visibility="Collapsed"
+                                    Background="#EF4444" BorderBrush="{DynamicResource BgPrimary}" BorderThickness="1.5"
+                                    CornerRadius="9" MinWidth="18" Height="18" Padding="4,0"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Margin="0,-6,-6,0" IsHitTestVisible="False">
+                                <TextBlock x:Name="TxtBlockedBadgeCount" Text="0" FontSize="10" FontWeight="Bold"
+                                           Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                        <Button x:Name="BtnGamingMode" Content="حالت بازی"
+                                Padding="10,4" FontSize="11.5"
+                                VerticalAlignment="Center" Margin="0,2,8,2"
+                                Click="BtnGamingMode_Click"/>
                     </WrapPanel>
 
                     <!-- Live DataGrid -->
-                    <Border Grid.Row="1" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                    <Border x:Name="BorderGridLive" Grid.Row="1" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
                             BorderThickness="1" CornerRadius="10" Padding="4">
                         <DataGrid x:Name="GridLive"
                                   AutoGenerateColumns="False"
@@ -397,6 +414,7 @@
                                   CanUserAddRows="False"
                                   SelectionMode="Single"
                                   PreviewMouseRightButtonDown="GridLive_PreviewMouseRightButtonDown"
+                                  ContextMenuOpening="GridLive_ContextMenuOpening"
                                   MouseDoubleClick="GridLive_MouseDoubleClick"
                                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                   ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -435,6 +453,12 @@
                             <ContextMenu>
                                 <MenuItem x:Name="MenuViewConnections" Header="مشاهده اتصالات فعال (IP / Port)" Click="MenuViewConnections_Click"/>
                                 <Separator/>
+                                <MenuItem x:Name="MenuToggleBlock" Header="قطع دسترسی اینترنت (Block)" Click="MenuToggleBlock_Click"/>
+                                <MenuItem x:Name="MenuTimedBlockSub" Header="قطع موقت اینترنت">
+                                    <MenuItem x:Name="MenuTimed15m" Header="۱۵ دقیقه" Tag="15" Click="MenuTimedBlock_Click"/>
+                                    <MenuItem x:Name="MenuTimed30m" Header="۳۰ دقیقه" Tag="30" Click="MenuTimedBlock_Click"/>
+                                    <MenuItem x:Name="MenuTimed60m" Header="۱ ساعت" Tag="60" Click="MenuTimedBlock_Click"/>
+                                </MenuItem>
                                 <MenuItem x:Name="MenuKillProcess" Header="بستن برنامه (Kill Process)" Click="MenuKillProcess_Click"/>
                                 <MenuItem x:Name="MenuOpenLocation" Header="باز کردن محل فایل (Open Location)" Click="MenuOpenLocation_Click"/>
                                 <MenuItem x:Name="MenuCopyPath" Header="کپی مسیر فایل" Click="MenuCopyPath_Click"/>
@@ -448,6 +472,11 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0"/>
                                             <TextBlock Text="{Binding ProcessName}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                            <Border Background="#26EF4444" BorderBrush="{DynamicResource AccentRed}" BorderThickness="1"
+                                                    CornerRadius="4" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding IsBlocked, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <TextBlock Text="BLOCK" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AccentRed}" VerticalAlignment="Center"/>
+                                            </Border>
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -477,6 +506,87 @@
                             <DataGridTextColumn x:Name="ColLivePath" Header="مسیر فایل" Binding="{Binding ExecutablePath}" Width="Auto" MinWidth="220"/>
                         </DataGrid.Columns>
                         </DataGrid>
+                    </Border>
+
+                    <!-- Blocked Apps Management Panel (toggled from TabLive toolbar) -->
+                    <Border x:Name="PanelBlockedApps" Grid.Row="1" Visibility="Collapsed"
+                            Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderBrushDark}"
+                            BorderThickness="1" CornerRadius="10" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <WrapPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,10">
+                                <Button x:Name="BtnBackToLive" Content="← بازگشت به جدول زنده"
+                                        Padding="9,4" FontSize="11.5"
+                                        Margin="0,2,8,2" Click="BtnBackToLive_Click"/>
+                                <TextBlock x:Name="LblBlockedPanelTitle" Text="برنامه‌های مسدودشده در فایروال ویندوز"
+                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
+                                           VerticalAlignment="Center" Margin="0,2,10,2"/>
+                                <Border x:Name="FwStatusBadge" CornerRadius="10" Padding="8,2" Margin="0,2,10,2"
+                                        Background="#2610B981" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtFwStatus" Text="فایروال: فعال" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentGreen}"/>
+                                </Border>
+                                <Button x:Name="BtnAddBlockedExe" Content="+ افزودن برنامه"
+                                        Padding="9,4" FontSize="11.5" Margin="0,2,6,2"
+                                        Click="BtnAddBlockedExe_Click"/>
+                                <Button x:Name="BtnOpenWfMsc" Content="فایروال ویندوز"
+                                        Padding="9,4" FontSize="11.5" Margin="0,2,6,2"
+                                        Click="BtnOpenWfMsc_Click"/>
+                                <Button x:Name="BtnUnblockAll" Content="آزادسازی همه"
+                                        Padding="10,4" FontSize="11.5" Margin="0,2,0,2"
+                                        Foreground="{DynamicResource AccentRed}"
+                                        Click="BtnUnblockAll_Click"/>
+                            </WrapPanel>
+
+                            <Grid Grid.Row="1">
+                                <TextBlock x:Name="TxtBlockedEmpty" Text="هیچ برنامه‌ای در فایروال مسدود نشده است."
+                                           Foreground="{DynamicResource TextSecondary}" FontSize="12.5"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="ListBlockedApps">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                                        BorderThickness="1" CornerRadius="7" Padding="10,7" Margin="0,0,0,6">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="150"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Background="#26EF4444" BorderBrush="{DynamicResource AccentRed}"
+                                                                BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="BLOCK" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentRed}"/>
+                                                        </Border>
+                                                        <Border Grid.Column="1" Background="#26F59E0B" BorderBrush="{DynamicResource AccentAmber}"
+                                                                BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                Visibility="{Binding HasTimeLeft, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                            <TextBlock Text="{Binding TimeLeftText}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentAmber}"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding FullPath}" FlowDirection="LeftToRight"
+                                                                   Foreground="{DynamicResource TextSecondary}" FontSize="11.5"
+                                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                                   ToolTip="{Binding FullPath}" Margin="0,0,10,0"/>
+                                                        <Button Grid.Column="4" Content="{Binding UnblockLabel}" Tag="{Binding FullPath}"
+                                                                Padding="10,3" FontSize="11.5"
+                                                                Click="BtnUnblockSingle_Click"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
                     </Border>
                 </Grid>
             </TabItem>
@@ -612,11 +722,42 @@
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock x:Name="LblDailyHistoryTitle" Text="مصرف ۳۰ روز اخیر" FontSize="12.5" FontWeight="Bold"
-                                           Foreground="{DynamicResource TextPrimary}" Margin="4,2,4,8"/>
-                                <DataGrid x:Name="GridDailyHistory" Grid.Row="1"
+                                           Foreground="{DynamicResource TextPrimary}" Margin="4,2,4,6"/>
+                                <Border Grid.Row="1" Background="{DynamicResource BgSecondary}" BorderBrush="{DynamicResource BorderBrushDark}"
+                                        BorderThickness="1" CornerRadius="7" Padding="6,6,6,4" Margin="2,0,2,8">
+                                    <StackPanel>
+                                        <TextBlock x:Name="LblChart7Days" Text="نمودار ۷ روز اخیر" FontSize="10.5"
+                                                   Foreground="{DynamicResource TextSecondary}" Margin="2,0,2,4"/>
+                                        <ItemsControl x:Name="Chart7DaysItems" Height="74">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="2,0" ToolTip="{Binding TooltipText}">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="*"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </Grid.RowDefinitions>
+                                                        <Border Grid.Row="0" Height="{Binding BarHeight}" VerticalAlignment="Bottom"
+                                                                CornerRadius="3,3,1,1" MinHeight="2"
+                                                                Background="{DynamicResource AccentBlue}"/>
+                                                        <TextBlock Grid.Row="1" Text="{Binding DayLabel}" FontSize="9"
+                                                                   Foreground="{DynamicResource TextSecondary}"
+                                                                   HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                                <DataGrid x:Name="GridDailyHistory" Grid.Row="2"
                                           AutoGenerateColumns="False"
                                           IsReadOnly="True"
                                           CanUserAddRows="False"
@@ -726,6 +867,7 @@
                                     <ComboBoxItem x:Name="CmbBgGlass" Content="شیشه‌ای مدرن (Modern Glass)"/>
                                     <ComboBoxItem x:Name="CmbBgCyber" Content="سایبری تیره (Cyber Dark)"/>
                                     <ComboBoxItem x:Name="CmbBgLiquidGlass" Content="شیشه مایع اپل (Liquid Glass)"/>
+                                    <ComboBoxItem x:Name="CmbBgDarkPill" Content="کپسول شیشه‌ای تیره (مناسب داک)"/>
                                 </ComboBox>
 
                                 <StackPanel x:Name="PanelCustomBg" Visibility="Collapsed" Margin="0,0,0,12">

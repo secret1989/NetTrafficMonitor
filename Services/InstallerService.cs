@@ -57,11 +57,11 @@ public static class InstallerService
 
             using var key = Registry.LocalMachine.CreateSubKey(UninstallSubKey);
             key.SetValue("DisplayName", "NetTrafficMonitor");
-            key.SetValue("DisplayVersion", "2.0.0");
+            key.SetValue("DisplayVersion", "2.3.0");
             key.SetValue("Publisher", "NetTrafficMonitor");
             key.SetValue("DisplayIcon", InstalledExePath);
             key.SetValue("InstallLocation", InstallDir);
-            key.SetValue("UninstallString", $"cmd.exe /c \"taskkill /f /im NetTrafficMonitor.exe & rmdir /s /q \\\"{InstallDir}\\\" & del /f /q \\\"{StartMenuShortcutPath}\\\" & reg delete \\\"HKLM\\{UninstallSubKey}\\\" /f\"");
+            key.SetValue("UninstallString", $"cmd.exe /c \"taskkill /f /im NetTrafficMonitor.exe & powershell -NoProfile -NonInteractive -Command \\\"Remove-NetFirewallRule -Group '{FirewallService.RuleGroup}' -ErrorAction SilentlyContinue\\\" & rmdir /s /q \\\"{InstallDir}\\\" & del /f /q \\\"{StartMenuShortcutPath}\\\" & reg delete \\\"HKLM\\{UninstallSubKey}\\\" /f\"");
             key.SetValue("NoModify", 1, RegistryValueKind.DWord);
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
 

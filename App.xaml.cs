@@ -22,6 +22,7 @@ public partial class App : System.Windows.Application
     private EventWaitHandle? _showEvent;
     private ManualResetEventSlim? _exitSignal;
     private MainWindow? _mainWindow;
+    private bool _startupComplete;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -93,6 +94,7 @@ public partial class App : System.Windows.Application
         {
             _mainWindow.Show();
         }
+        _startupComplete = true;
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
@@ -123,6 +125,17 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, args) =>
         {
             LogUnhandledException("DispatcherUnhandledException", args.Exception);
+            if (!_startupComplete)
+            {
+                System.Windows.MessageBox.Show(
+                    $"NetTrafficMonitor failed to start and will exit.\n\n{args.Exception.Message}\n\nLog: %LOCALAPPDATA%\\NetTrafficMonitor\\error.log",
+                    "NetTrafficMonitor Startup Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                args.Handled = true;
+                Shutdown(1);
+                return;
+            }
             args.Handled = true;
         };
 

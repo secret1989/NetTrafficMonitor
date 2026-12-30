@@ -43,7 +43,7 @@ public partial class FloatingWidgetWindow : Window
         };
         Deactivated += (_, _) => EnsureTopmost();
         IsVisibleChanged += (_, _) => { if (IsVisible) Dispatcher.BeginInvoke(EnsureTopmost); };
-        SizeChanged += (_, _) => ClampToScreen();
+        SizeChanged += (_, _) => { ClampToScreen(); UpdatePillCornerRadius(); };
         SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
         Closed += (_, _) => SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
     }
@@ -200,6 +200,7 @@ public partial class FloatingWidgetWindow : Window
 
             byte alpha = (byte)Math.Clamp((int)Math.Round(settings.WidgetOpacity * 255), 30, 255);
             bool bgIsLight = isLightTaskbar;
+            WidgetBorder.CornerRadius = new CornerRadius(10);
 
             switch (settings.WidgetBackground)
             {
@@ -244,6 +245,20 @@ public partial class FloatingWidgetWindow : Window
                     WidgetBorder.Padding = new Thickness(11, 5, 11, 5);
                     TextShadow.Opacity = 0.0;
                     bgIsLight = true;
+                    break;
+
+                case WidgetBackgroundMode.DarkPill:
+                    byte dpAlpha = (byte)Math.Clamp((int)Math.Round(settings.WidgetOpacity * 215), 115, 235);
+                    var dpBg = new LinearGradientBrush { StartPoint = new System.Windows.Point(0, 0), EndPoint = new System.Windows.Point(1, 0) };
+                    dpBg.GradientStops.Add(new GradientStop(Color.FromArgb(dpAlpha, 22, 18, 36), 0.0));
+                    dpBg.GradientStops.Add(new GradientStop(Color.FromArgb(dpAlpha, 18, 16, 28), 1.0));
+                    WidgetBorder.Background = dpBg;
+                    WidgetBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255));
+                    WidgetBorder.BorderThickness = new Thickness(1);
+                    WidgetBorder.Padding = new Thickness(11, 3, 11, 3);
+                    WidgetBorder.CornerRadius = new CornerRadius(ActualHeight > 0 ? Math.Max(14, ActualHeight / 2.0) : 18);
+                    TextShadow.Opacity = 0.25;
+                    bgIsLight = false;
                     break;
 
                 case WidgetBackgroundMode.CustomColor:
@@ -374,6 +389,7 @@ public partial class FloatingWidgetWindow : Window
         MenuSkinGlass.Header = LocalizationService.T("MenuSkinGlass");
         MenuSkinCyber.Header = LocalizationService.T("MenuSkinCyber");
         MenuSkinLiquidGlass.Header = LocalizationService.T("MenuSkinLiquidGlass");
+        MenuSkinDarkPill.Header = LocalizationService.T("MenuSkinDarkPill");
         MenuSkinCustom.Header = LocalizationService.T("MenuSkinCustom");
 
         MenuThemeAuto.Header = LocalizationService.T("MenuThemeAuto");
@@ -400,6 +416,7 @@ public partial class FloatingWidgetWindow : Window
         MenuSkinGlass.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.ModernGlass;
         MenuSkinCyber.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.CyberDark;
         MenuSkinLiquidGlass.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.LiquidGlass;
+        MenuSkinDarkPill.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.DarkPill;
         MenuSkinCustom.IsChecked = _settings.WidgetBackground == WidgetBackgroundMode.CustomColor;
 
         MenuThemeAuto.IsChecked = _settings.AppTheme == AppThemeMode.AutoWindows;
@@ -467,6 +484,14 @@ public partial class FloatingWidgetWindow : Window
         var workArea = SystemParameters.WorkArea;
         Left = workArea.Right - ActualWidth - 12;
         Top = workArea.Bottom - ActualHeight - 10;
+    }
+
+    private void UpdatePillCornerRadius()
+    {
+        if (_settings.WidgetBackground == WidgetBackgroundMode.DarkPill && ActualHeight > 0)
+        {
+            WidgetBorder.CornerRadius = new CornerRadius(ActualHeight / 2.0);
+        }
     }
 
     private void ClampToScreen()

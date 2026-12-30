@@ -20,7 +20,8 @@ public enum WidgetBackgroundMode
     CustomColor = 2,
     ModernGlass = 3,
     CyberDark = 4,
-    LiquidGlass = 5
+    LiquidGlass = 5,
+    DarkPill = 6
 }
 
 public enum WidgetLayoutMode
@@ -95,4 +96,7 @@ public sealed class AppSettings
     public double? EdgeDockTop { get; set; }
     public bool EdgeDockOnLeft { get; set; } = false;
     public EdgeDockSkin EdgeDockTheme { get; set; } = EdgeDockSkin.MatchAppTheme;
+
+    public Dictionary<string, DateTime> TimedBlockExpiryUtc { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> GamingBlockedPaths { get; set; } = [];
 }

@@ -51,6 +51,10 @@ public partial class MainWindow : Window
     private bool _isUpdating;
 
     public sealed record DailyUsageRow(string Date, string BytesText);
+    public sealed record BlockedAppRow(string Name, string FullPath, string UnblockLabel, bool HasTimeLeft, string TimeLeftText);
+    public sealed record DayBarItem(string DayLabel, double BarHeight, string TooltipText);
+    private readonly ObservableCollection<BlockedAppRow> _blockedRows = [];
+    private readonly ObservableCollection<DayBarItem> _chart7Days = [];
     private readonly ICollectionView _liveView;
     private readonly ICollectionView _historyView;
     private readonly DispatcherTimer _timer;
@@ -181,6 +185,7 @@ public partial class MainWindow : Window
         };
 
         _monitor.Start();
+        FirewallService.RefreshBlockedPaths();
         SyncSettingsToUi(autoStartEnabled);
         PopulateAdapters();
         ApplyLanguage();
@@ -195,7 +200,10 @@ public partial class MainWindow : Window
         _historyView.Filter = FilterHistoryItem;
         GridHistory.ItemsSource = _historyView;
         GridDailyHistory.ItemsSource = _dailyRows;
+        Chart7DaysItems.ItemsSource = _chart7Days;
+        ListBlockedApps.ItemsSource = _blockedRows;
         RefreshDailyHistoryTable();
+        RefreshBlockedAppsUi();
 
         TxtLiveDownload.Text = FormatHelper.FormatSpeed(0, _settings.SpeedInBits);
         TxtLiveUpload.Text = FormatHelper.FormatSpeed(0, _settings.SpeedInBits);
@@ -730,6 +738,30 @@ public partial class MainWindow : Window
         MenuKillProcess.Header = LocalizationService.T("MenuKill");
         MenuOpenLocation.Header = LocalizationService.T("MenuOpenLoc");
         MenuCopyPath.Header = LocalizationService.T("MenuCopyPath");
+        MenuToggleBlock.Header = LocalizationService.T("MenuBlockApp");
+        MenuTimedBlockSub.Header = LocalizationService.T("MenuTimedBlockSub");
+        MenuTimed15m.Header = LocalizationService.T("Timed15m");
+        MenuTimed30m.Header = LocalizationService.T("Timed30m");
+        MenuTimed60m.Header = LocalizationService.T("Timed60m");
+        BtnBackToLive.Content = LocalizationService.T("BtnBackToLive");
+        LblBlockedPanelTitle.Text = LocalizationService.T("BlockedPanelTitle");
+        BtnAddBlockedExe.Content = LocalizationService.T("BtnAddBlockedExe");
+        BtnOpenWfMsc.Content = LocalizationService.T("BtnOpenWfMsc");
+        BtnUnblockAll.Content = LocalizationService.T("BtnUnblockAll");
+        TxtBlockedEmpty.Text = LocalizationService.T("BlockedEmptyMsg");
+        LblChart7Days.Text = LocalizationService.T("LblChart7Days");
+        var flow = LocalizationService.IsEnglish
+            ? System.Windows.FlowDirection.LeftToRight
+            : System.Windows.FlowDirection.RightToLeft;
+        PanelBlockedApps.FlowDirection = flow;
+        BtnBlockedApps.FlowDirection = flow;
+        BtnGamingMode.FlowDirection = flow;
+        BtnBackToLive.FlowDirection = flow;
+        BtnAddBlockedExe.FlowDirection = flow;
+        BtnOpenWfMsc.FlowDirection = flow;
+        BtnUnblockAll.FlowDirection = flow;
+        RefreshGamingButtonUi();
+        RefreshBlockedAppsUi();
         if (GridLive.ContextMenu != null)
         {
             GridLive.ContextMenu.FlowDirection = LocalizationService.IsEnglish
@@ -778,6 +810,7 @@ public partial class MainWindow : Window
         CmbBgGlass.Content = LocalizationService.T("BgModernGlass");
         CmbBgCyber.Content = LocalizationService.T("BgCyberDark");
         CmbBgLiquidGlass.Content = LocalizationService.T("BgLiquidGlass");
+        CmbBgDarkPill.Content = LocalizationService.T("BgDarkPill");
         LblCustomHex.Text = LocalizationService.T("CustomHexLabel");
         BtnColorDark.Content = LocalizationService.T("ColorDark");
         BtnColorNavy.Content = LocalizationService.T("ColorNavy");
@@ -937,13 +970,17 @@ public partial class MainWindow : Window
         double? prevWidgetTop = _settings.WidgetTop;
         double? prevEdgeTop = _settings.EdgeDockTop;
         bool prevEdgeLeft = _settings.EdgeDockOnLeft;
+        var prevTimedBlocks = new Dictionary<string, DateTime>(_settings.TimedBlockExpiryUtc, StringComparer.OrdinalIgnoreCase);
+        var prevGamingPaths = _settings.GamingBlockedPaths.ToList();
 
         _settings = new AppSettings
         {
             WidgetLeft = prevWidgetLeft,
             WidgetTop = prevWidgetTop,
             EdgeDockTop = prevEdgeTop,
-            EdgeDockOnLeft = prevEdgeLeft
+            EdgeDockOnLeft = prevEdgeLeft,
+            TimedBlockExpiryUtc = prevTimedBlocks,
+            GamingBlockedPaths = prevGamingPaths
         };
         ThemeService.ApplyTheme(_settings.AppTheme);
         UpdateGlassBackdrop();
@@ -1035,6 +1072,7 @@ public partial class MainWindow : Window
             item.TotalDownloadBytes = dlTotal;
             item.TotalUploadBytes = ulTotal;
             item.IsActive = dlDelta > 0 || ulDelta > 0;
+            item.IsBlocked = FirewallService.IsBlocked(item.ExecutablePath);
         }
 
         // Remove dead processes pruned by NetworkMonitorService to prevent unbounded list growth.
@@ -1071,6 +1109,7 @@ public partial class MainWindow : Window
 
         CheckDataLimits(todayBytes, monthBytes);
         CheckBackgroundSpikes();
+        CheckTimedBlocks();
 
         if ((_settings.ShowPing || _settings.AlertOnDisconnect) && _tickCount % 3 == 0)
             _ = UpdatePingAsync();
@@ -1642,9 +1681,21 @@ public partial class MainWindow : Window
     private void RefreshDailyHistoryTable()
     {
         _dailyRows.Clear();
-        foreach (var (date, bytesText, _) in _dailyTraffic.GetRecentDays(30))
+        var recent = _dailyTraffic.GetRecentDays(30).ToList();
+        foreach (var (date, bytesText, _) in recent)
         {
             _dailyRows.Add(new DailyUsageRow(date, bytesText));
+        }
+
+        _chart7Days.Clear();
+        var last7 = recent.Take(7).Reverse().ToList();
+        long maxBytes = Math.Max(1L, last7.Count > 0 ? last7.Max(x => x.Bytes) : 1L);
+        const double maxBarH = 52.0;
+        foreach (var (date, bytesText, bytes) in last7)
+        {
+            string shortLabel = date.Length >= 10 ? date[5..10].Replace('-', '/') : date;
+            double h = bytes > 0 ? Math.Max(4.0, (double)bytes / maxBytes * maxBarH) : 2.0;
+            _chart7Days.Add(new DayBarItem(shortLabel, h, $"{date}: {bytesText}"));
         }
     }
 
@@ -1879,6 +1930,398 @@ public partial class MainWindow : Window
     };
 
     private ProcessTrafficItem? GetSelectedLiveItem() => GridLive.SelectedItem as ProcessTrafficItem;
+
+    private void GridLive_ContextMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+    {
+        var item = GetSelectedLiveItem();
+        if (item == null) return;
+
+        bool blocked = FirewallService.IsBlocked(item.ExecutablePath);
+        bool critical = FirewallService.IsCriticalOrSelf(item.ProcessId, item.ExecutablePath);
+        MenuToggleBlock.Header = LocalizationService.T(blocked ? "MenuUnblockApp" : "MenuBlockApp");
+        MenuToggleBlock.IsEnabled = !critical;
+        MenuTimedBlockSub.IsEnabled = !critical && !blocked;
+    }
+
+    private void MenuToggleBlock_Click(object sender, RoutedEventArgs e)
+    {
+        var item = GetSelectedLiveItem();
+        if (item == null) return;
+
+        if (string.IsNullOrWhiteSpace(item.ExecutablePath))
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("NoPathBlockMsg"), ModernDialogKind.Info);
+            return;
+        }
+
+        if (FirewallService.IsCriticalOrSelf(item.ProcessId, item.ExecutablePath))
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("CriticalBlockMsg"), ModernDialogKind.Warning);
+            return;
+        }
+
+        if (FirewallService.IsBlocked(item.ExecutablePath))
+        {
+            var (ok, err) = FirewallService.UnblockApp(item.ExecutablePath);
+            if (ok)
+            {
+                _settings.TimedBlockExpiryUtc.Remove(item.ExecutablePath);
+                _settings.GamingBlockedPaths.RemoveAll(p => string.Equals(p, item.ExecutablePath, StringComparison.OrdinalIgnoreCase));
+                SettingsService.Save(_settings);
+                SyncBlockedFlagsOnLiveItems();
+                RefreshBlockedAppsUi();
+                RefreshGamingButtonUi();
+                TxtFooter.Text = string.Format(LocalizationService.T("AppUnblockedMsg"), item.ProcessName);
+            }
+            else
+            {
+                ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("BlockErrorMsg"), err), ModernDialogKind.Error);
+            }
+            return;
+        }
+
+        if (FirewallService.IsSystemDirectoryPath(item.ExecutablePath))
+        {
+            if (!ModernDialogWindow.ShowConfirm(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("ConfirmBlockSystemMsg"), item.ProcessName), ModernDialogKind.Warning))
+                return;
+        }
+
+        if (FirewallService.IsStoreAppPath(item.ExecutablePath))
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("StoreAppBlockNote"), ModernDialogKind.Info);
+        }
+
+        var (success, fwWasOff, error) = FirewallService.BlockApp(item.ExecutablePath, item.ProcessId);
+        if (success)
+        {
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            TxtFooter.Text = string.Format(LocalizationService.T("AppBlockedMsg"), item.ProcessName);
+            if (fwWasOff)
+            {
+                ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("FirewallOffWarning"), ModernDialogKind.Warning);
+            }
+        }
+        else
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("BlockErrorMsg"), error), ModernDialogKind.Error);
+        }
+    }
+
+    private void MenuTimedBlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.MenuItem mi || mi.Tag is not string s || !int.TryParse(s, out int minutes))
+            return;
+
+        var item = GetSelectedLiveItem();
+        if (item == null) return;
+        if (string.IsNullOrWhiteSpace(item.ExecutablePath))
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("NoPathBlockMsg"), ModernDialogKind.Info);
+            return;
+        }
+        if (FirewallService.IsCriticalOrSelf(item.ProcessId, item.ExecutablePath))
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("CriticalBlockMsg"), ModernDialogKind.Warning);
+            return;
+        }
+
+        var (success, fwWasOff, error) = FirewallService.BlockApp(item.ExecutablePath, item.ProcessId);
+        if (success)
+        {
+            _settings.TimedBlockExpiryUtc[item.ExecutablePath] = DateTime.UtcNow.AddMinutes(minutes);
+            SettingsService.Save(_settings);
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            TxtFooter.Text = string.Format(LocalizationService.T("TimedBlockSetMsg"), item.ProcessName, minutes);
+            if (fwWasOff)
+            {
+                ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("FirewallOffWarning"), ModernDialogKind.Warning);
+            }
+        }
+        else
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("BlockErrorMsg"), error), ModernDialogKind.Error);
+        }
+    }
+
+    private void CheckTimedBlocks()
+    {
+        if (_settings.TimedBlockExpiryUtc.Count == 0) return;
+
+        var expired = _settings.TimedBlockExpiryUtc
+            .Where(kv => DateTime.UtcNow >= kv.Value)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        if (expired.Count == 0)
+        {
+            if (PanelBlockedApps.Visibility == Visibility.Visible && _tickCount % 10 == 0)
+                RefreshBlockedAppsUi();
+            return;
+        }
+
+        foreach (string path in expired)
+        {
+            FirewallService.UnblockApp(path);
+            _settings.TimedBlockExpiryUtc.Remove(path);
+            _trayManager.ShowNotification(
+                LocalizationService.T("TimedBlockExpiredTitle"),
+                string.Format(LocalizationService.T("TimedBlockExpiredMsg"), System.IO.Path.GetFileName(path)),
+                isWarning: false);
+        }
+
+        SettingsService.Save(_settings);
+        SyncBlockedFlagsOnLiveItems();
+        RefreshBlockedAppsUi();
+    }
+
+    private void BtnAddBlockedExe_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Executable Files (*.exe)|*.exe",
+            Title = LocalizationService.T("BtnAddBlockedExe")
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        string path = dlg.FileName;
+        if (FirewallService.IsCriticalOrSelf(-1, path))
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("CriticalBlockMsg"), ModernDialogKind.Warning);
+            return;
+        }
+
+        if (FirewallService.IsSystemDirectoryPath(path))
+        {
+            if (!ModernDialogWindow.ShowConfirm(
+                    this,
+                    LocalizationService.T("ErrorTitle"),
+                    string.Format(LocalizationService.T("ConfirmBlockSystemMsg"), System.IO.Path.GetFileName(path)),
+                    ModernDialogKind.Warning))
+                return;
+        }
+
+        var (success, fwWasOff, error) = FirewallService.BlockApp(path);
+        if (success)
+        {
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            TxtFooter.Text = string.Format(LocalizationService.T("AppBlockedMsg"), System.IO.Path.GetFileName(path));
+            if (fwWasOff)
+            {
+                ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), LocalizationService.T("FirewallOffWarning"), ModernDialogKind.Warning);
+            }
+        }
+        else
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("BlockErrorMsg"), error), ModernDialogKind.Error);
+        }
+    }
+
+    private void BtnOpenWfMsc_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("wf.msc") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), ex.Message, ModernDialogKind.Error);
+        }
+    }
+
+    private void BtnGamingMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settings.GamingBlockedPaths.Count > 0)
+        {
+            int count = _settings.GamingBlockedPaths.Count;
+            foreach (string path in _settings.GamingBlockedPaths.ToList())
+            {
+                FirewallService.UnblockApp(path);
+            }
+            _settings.GamingBlockedPaths.Clear();
+            SettingsService.Save(_settings);
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            RefreshGamingButtonUi();
+            TxtFooter.Text = string.Format(LocalizationService.T("GamingDisabledMsg"), count);
+            return;
+        }
+
+        var candidates = _liveItems
+            .Where(i => i.TotalCombinedBytes > 0 &&
+                        !string.IsNullOrWhiteSpace(i.ExecutablePath) &&
+                        !FirewallService.IsCriticalOrSelf(i.ProcessId, i.ExecutablePath) &&
+                        !FirewallService.IsSystemDirectoryPath(i.ExecutablePath) &&
+                        !FirewallService.IsBlocked(i.ExecutablePath))
+            .GroupBy(i => i.ExecutablePath, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+
+        if (candidates.Count == 0)
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("BtnGamingModeOff"), LocalizationService.T("GamingNoAppsMsg"), ModernDialogKind.Info);
+            return;
+        }
+
+        string names = string.Join("\n", candidates.Take(10).Select(c => $"• {c.ProcessName}"));
+        if (candidates.Count > 10) names += $"\n• +{candidates.Count - 10}";
+
+        if (!ModernDialogWindow.ShowConfirm(
+                this,
+                LocalizationService.T("GamingConfirmTitle"),
+                string.Format(LocalizationService.T("GamingConfirmMsg"), candidates.Count, names),
+                ModernDialogKind.Question))
+            return;
+
+        int blockedCount = 0;
+        foreach (var app in candidates)
+        {
+            var (ok, _, _) = FirewallService.BlockApp(app.ExecutablePath, app.ProcessId);
+            if (ok)
+            {
+                _settings.GamingBlockedPaths.Add(app.ExecutablePath);
+                blockedCount++;
+            }
+        }
+
+        SettingsService.Save(_settings);
+        SyncBlockedFlagsOnLiveItems();
+        RefreshBlockedAppsUi();
+        RefreshGamingButtonUi();
+        TxtFooter.Text = string.Format(LocalizationService.T("GamingEnabledMsg"), blockedCount);
+    }
+
+    private void RefreshGamingButtonUi()
+    {
+        if (_settings.GamingBlockedPaths.Count > 0)
+        {
+            BtnGamingMode.Content = string.Format(LocalizationService.T("BtnGamingModeOn"), _settings.GamingBlockedPaths.Count);
+            BtnGamingMode.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "AccentAmber");
+        }
+        else
+        {
+            BtnGamingMode.Content = LocalizationService.T("BtnGamingModeOff");
+            BtnGamingMode.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextPrimary");
+        }
+    }
+
+    private void BtnBlockedApps_Click(object sender, RoutedEventArgs e)
+    {
+        bool showBlocked = PanelBlockedApps.Visibility != Visibility.Visible;
+        if (showBlocked)
+        {
+            FirewallService.RefreshBlockedPaths();
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            BorderGridLive.Visibility = Visibility.Collapsed;
+            PanelBlockedApps.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PanelBlockedApps.Visibility = Visibility.Collapsed;
+            BorderGridLive.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void BtnBackToLive_Click(object sender, RoutedEventArgs e)
+    {
+        PanelBlockedApps.Visibility = Visibility.Collapsed;
+        BorderGridLive.Visibility = Visibility.Visible;
+    }
+
+    private void BtnUnblockSingle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string path) return;
+        var (ok, err) = FirewallService.UnblockApp(path);
+        if (ok)
+        {
+            _settings.TimedBlockExpiryUtc.Remove(path);
+            _settings.GamingBlockedPaths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+            SettingsService.Save(_settings);
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            RefreshGamingButtonUi();
+            TxtFooter.Text = string.Format(LocalizationService.T("AppUnblockedMsg"), System.IO.Path.GetFileName(path));
+        }
+        else
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("BlockErrorMsg"), err), ModernDialogKind.Error);
+        }
+    }
+
+    private void BtnUnblockAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (FirewallService.BlockedCount == 0) return;
+
+        if (!ModernDialogWindow.ShowConfirm(
+                this,
+                LocalizationService.T("ConfirmUnblockAllTitle"),
+                LocalizationService.T("ConfirmUnblockAllMsg"),
+                ModernDialogKind.Warning))
+            return;
+
+        var (ok, removed, err) = FirewallService.UnblockAll();
+        if (ok)
+        {
+            _settings.TimedBlockExpiryUtc.Clear();
+            _settings.GamingBlockedPaths.Clear();
+            SettingsService.Save(_settings);
+            SyncBlockedFlagsOnLiveItems();
+            RefreshBlockedAppsUi();
+            RefreshGamingButtonUi();
+            TxtFooter.Text = string.Format(LocalizationService.T("AllUnblockedMsg"), removed);
+        }
+        else
+        {
+            ModernDialogWindow.ShowInfo(this, LocalizationService.T("ErrorTitle"), string.Format(LocalizationService.T("BlockErrorMsg"), err), ModernDialogKind.Error);
+        }
+    }
+
+    private void SyncBlockedFlagsOnLiveItems()
+    {
+        foreach (var live in _liveItems)
+        {
+            live.IsBlocked = FirewallService.IsBlocked(live.ExecutablePath);
+        }
+    }
+
+    private void RefreshBlockedAppsUi()
+    {
+        var paths = FirewallService.GetBlockedPaths();
+        BtnBlockedApps.Content = LocalizationService.T("BtnBlockedApps");
+        TxtBlockedBadgeCount.Text = paths.Count.ToString();
+        BlockedBadgePill.Visibility = paths.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BlockedBadgePill.HorizontalAlignment = LocalizationService.IsEnglish
+            ? System.Windows.HorizontalAlignment.Right
+            : System.Windows.HorizontalAlignment.Left;
+        BlockedBadgePill.Margin = LocalizationService.IsEnglish
+            ? new Thickness(0, -6, -6, 0)
+            : new Thickness(-6, -6, 0, 0);
+        BtnUnblockAll.IsEnabled = paths.Count > 0;
+        TxtBlockedEmpty.Visibility = paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        bool fwOn = FirewallService.IsFirewallEnabled();
+        TxtFwStatus.Text = LocalizationService.T(fwOn ? "FwStatusOn" : "FwStatusOff");
+        TxtFwStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, fwOn ? "AccentGreen" : "AccentRed");
+        FwStatusBadge.Background = new System.Windows.Media.SolidColorBrush(
+            fwOn ? System.Windows.Media.Color.FromArgb(38, 16, 185, 129) : System.Windows.Media.Color.FromArgb(38, 239, 68, 68));
+
+        string unblockLabel = LocalizationService.T("BtnUnblock");
+        _blockedRows.Clear();
+        foreach (string p in paths)
+        {
+            bool hasTimer = _settings.TimedBlockExpiryUtc.TryGetValue(p, out DateTime expiry);
+            string timeText = string.Empty;
+            if (hasTimer)
+            {
+                var rem = expiry - DateTime.UtcNow;
+                timeText = rem.TotalMinutes >= 1 ? $"{(int)Math.Ceiling(rem.TotalMinutes)}m" : "<1m";
+            }
+            _blockedRows.Add(new BlockedAppRow(System.IO.Path.GetFileName(p), p, unblockLabel, hasTimer, timeText));
+        }
+    }
 
     private void MenuKillProcess_Click(object sender, RoutedEventArgs e)
     {

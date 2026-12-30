@@ -26,7 +26,8 @@ public static class ThemeService
         Color GridAltRowBg,
         Color AccentGreen,
         Color AccentBlue,
-        Color AccentAmber);
+        Color AccentAmber,
+        Color AccentRed);
 
     public static bool IsWindowsAppsLightTheme()
     {
@@ -67,7 +68,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(248, 250, 252),
                 AccentGreen: Color.FromRgb(5, 150, 105),
                 AccentBlue: Color.FromRgb(2, 132, 199),
-                AccentAmber: Color.FromRgb(217, 119, 6)),
+                AccentAmber: Color.FromRgb(217, 119, 6),
+                AccentRed: Color.FromRgb(220, 38, 38)),
 
             AppThemeMode.OceanBlue => new ThemePalette(
                 BgPrimary: Color.FromRgb(6, 24, 38),
@@ -84,7 +86,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(11, 41, 66),
                 AccentGreen: Color.FromRgb(45, 212, 191),
                 AccentBlue: Color.FromRgb(34, 211, 238),
-                AccentAmber: Color.FromRgb(251, 191, 36)),
+                AccentAmber: Color.FromRgb(251, 191, 36),
+                AccentRed: Color.FromRgb(248, 113, 113)),
 
             AppThemeMode.EmeraldNight => new ThemePalette(
                 BgPrimary: Color.FromRgb(7, 26, 21),
@@ -101,7 +104,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(14, 46, 37),
                 AccentGreen: Color.FromRgb(52, 211, 153),
                 AccentBlue: Color.FromRgb(56, 189, 248),
-                AccentAmber: Color.FromRgb(250, 204, 21)),
+                AccentAmber: Color.FromRgb(250, 204, 21),
+                AccentRed: Color.FromRgb(248, 113, 113)),
 
             AppThemeMode.CosmicPurple => new ThemePalette(
                 BgPrimary: Color.FromRgb(19, 13, 36),
@@ -118,7 +122,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(33, 23, 62),
                 AccentGreen: Color.FromRgb(52, 211, 153),
                 AccentBlue: Color.FromRgb(192, 132, 252),
-                AccentAmber: Color.FromRgb(251, 191, 36)),
+                AccentAmber: Color.FromRgb(251, 191, 36),
+                AccentRed: Color.FromRgb(248, 113, 113)),
 
             AppThemeMode.AmoledBlack => new ThemePalette(
                 BgPrimary: Color.FromRgb(0, 0, 0),
@@ -135,7 +140,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(11, 11, 14),
                 AccentGreen: Color.FromRgb(52, 211, 153),
                 AccentBlue: Color.FromRgb(56, 189, 248),
-                AccentAmber: Color.FromRgb(251, 191, 36)),
+                AccentAmber: Color.FromRgb(251, 191, 36),
+                AccentRed: Color.FromRgb(248, 113, 113)),
 
             AppThemeMode.NordicFrost => new ThemePalette(
                 BgPrimary: Color.FromRgb(46, 52, 64),
@@ -152,7 +158,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(62, 70, 87),
                 AccentGreen: Color.FromRgb(163, 190, 140),
                 AccentBlue: Color.FromRgb(136, 192, 208),
-                AccentAmber: Color.FromRgb(235, 203, 139)),
+                AccentAmber: Color.FromRgb(235, 203, 139),
+                AccentRed: Color.FromRgb(191, 97, 106)),
 
             AppThemeMode.LiquidGlass => new ThemePalette(
                 BgPrimary: Color.FromRgb(232, 241, 252),
@@ -169,7 +176,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(243, 248, 255),
                 AccentGreen: Color.FromRgb(5, 150, 105),
                 AccentBlue: Color.FromRgb(2, 132, 199),
-                AccentAmber: Color.FromRgb(217, 119, 6)),
+                AccentAmber: Color.FromRgb(217, 119, 6),
+                AccentRed: Color.FromRgb(220, 38, 38)),
 
             _ => new ThemePalette( // Dark (Midnight Slate)
                 BgPrimary: Color.FromRgb(15, 23, 42),
@@ -186,7 +194,8 @@ public static class ThemeService
                 GridAltRowBg: Color.FromRgb(26, 37, 56),
                 AccentGreen: Color.FromRgb(52, 211, 153),
                 AccentBlue: Color.FromRgb(56, 189, 248),
-                AccentAmber: Color.FromRgb(251, 191, 36))
+                AccentAmber: Color.FromRgb(251, 191, 36),
+                AccentRed: Color.FromRgb(248, 113, 113))
         };
 
         SetBrush(res, "BgPrimary", p.BgPrimary);
@@ -204,6 +213,7 @@ public static class ThemeService
         SetBrush(res, "AccentGreen", p.AccentGreen);
         SetBrush(res, "AccentBlue", p.AccentBlue);
         SetBrush(res, "AccentAmber", p.AccentAmber);
+        SetBrush(res, "AccentRed", p.AccentRed);
 
         bool isLight = resolved == AppThemeMode.Light;
         if (resolved == AppThemeMode.LiquidGlass)
