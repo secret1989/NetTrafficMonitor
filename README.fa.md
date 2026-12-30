@@ -17,6 +17,10 @@
 
 ![تصویر پنجره اصلی NetTrafficMonitor](docs/screenshot-main.png)
 
+## ویدیوی معرفی برنامه
+
+https://github.com/user-attachments/assets/8d96c318-1720-4232-811f-8ea54ca5f1aa
+
 ## دانلود
 
 - **ویندوز ۱۰ و ۱۱ (۶۴ بیتی):** فایل آمادهٔ `NetTrafficMonitor.exe` را از **[صفحهٔ Releases](https://github.com/secret1989/NetTrafficMonitor/releases/latest)** دانلود و اجرا کنید.

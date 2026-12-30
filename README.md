@@ -13,6 +13,10 @@ A modern, lightweight Windows per-application network traffic & system monitor b
 
 ![NetTrafficMonitor Main Window](docs/screenshot-main.png)
 
+## Intro Video
+
+https://github.com/user-attachments/assets/8d96c318-1720-4232-811f-8ea54ca5f1aa
+
 ## Download
 
 - **Windows 10/11 (x64):** Download `NetTrafficMonitor.exe` from the **[Releases page](https://github.com/secret1989/NetTrafficMonitor/releases/latest)**.
